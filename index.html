@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>English Grammar Basic — Học &amp; Thi Ngữ Pháp Trực Tuyến</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/platform.css" />
+</head>
+<body>
+
+  <!-- Canvas hiệu ứng pháo giấy nhỏ khi trả lời đúng -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Khu vực hiện thông báo nhỏ (Toast) -->
+  <div id="toast-container" class="toast-container"></div>
+
+
+
+  <!-- CỔNG ĐĂNG NHẬP / ĐĂNG KÝ (GMAIL HOẶC TRỰC TIẾP TRÊN WEB) -->
+  <div id="auth-gate" class="container">
+    <div class="auth-gate-wrap">
+      <div class="auth-card">
+        <div class="auth-brand">
+          <h1>📘 English Grammar Basic</h1>
+          <p>Nền tảng học &amp; thi ngữ pháp trực tuyến (Gói Free-Tier)</p>
+        </div>
+
+        <div id="firebase-unconfigured-note" class="storage-warning hidden">
+          ℹ️ Bạn chưa dán <code>firebaseConfig</code> vào file <strong>js/config.js</strong>. Hãy làm theo <strong>HUONG_DAN_CAI_DAT.md</strong> để chạy Online, hoặc bấm nút bên dưới để dùng thử chế độ Offline ngay.
+        </div>
+
+        <div id="auth-quota-strip" class="quota-status-strip hidden"></div>
+
+        <button id="btn-google-login" type="button" class="btn btn-google" onclick="PlatformAuth.loginWithGoogle()">
+          🔵 Tiếp tục bằng Google (Gmail)
+        </button>
+
+        <div class="auth-divider">hoặc đăng ký / đăng nhập trực tiếp trên web</div>
+
+        <div class="auth-tabs">
+          <button id="auth-tab-login" type="button" class="auth-tab-btn active" onclick="PlatformAuth.switchAuthTab('login')">Đăng nhập</button>
+          <button id="auth-tab-register" type="button" class="auth-tab-btn" onclick="PlatformAuth.switchAuthTab('register')">Đăng ký mới</button>
+        </div>
+
+        <form onsubmit="PlatformAuth.submitEmailAuth(event)">
+          <div id="auth-register-name-wrap" class="form-field hidden">
+            <label for="auth-name-input">Tên hiển thị:</label>
+            <input type="text" id="auth-name-input" class="form-input" placeholder="VD: Nguyễn Minh" maxlength="40" />
+          </div>
+          <div class="form-field">
+            <label for="auth-email-input">Email:</label>
+            <input type="email" id="auth-email-input" class="form-input" placeholder="ban@example.com" required />
+          </div>
+          <div class="form-field">
+            <label for="auth-password-input">Mật khẩu (tối thiểu 6 ký tự):</label>
+            <input type="password" id="auth-password-input" class="form-input" placeholder="••••••" minlength="6" required />
+          </div>
+          <button id="auth-submit-btn" type="submit" data-mode="login" class="btn btn-primary" style="width:100%;">🔐 Đăng nhập</button>
+        </form>
+
+        <div id="auth-status-banner" class="status-banner hidden"></div>
+
+        <div style="margin-top:16px; padding-top:12px; border-top:1px dashed var(--border); text-align:center;">
+          <button type="button" class="btn btn-outline btn-xs" onclick="PlatformAuth.enterOfflineDemoMode()">🧪 Dùng thử chế độ Offline (không cần đăng nhập)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="app-shell" class="hidden">
+  <div class="container">
+    <!-- Thông báo nếu localStorage không khả dụng -->
+    <div id="storage-warning" class="storage-warning hidden">
+      ⚠️ Trình duyệt hiện không cho phép dùng <strong>localStorage</strong> (có thể do chế độ ẩn danh hoặc chặn lưu trữ). Dữ liệu tạm thời chỉ được lưu trong bộ nhớ và sẽ mất khi bạn tải lại trang.
+    </div>
+
+    <!-- Thanh điều hướng -->
+    <header class="topbar">
+      <div class="logo" onclick="confirmGoHome()">📘 English Grammar Basic</div>
+      <div class="topbar-right">
+        <div id="topbar-account-bar" class="user-account-bar hidden"></div>
+        <button id="btn-toggle-desc" class="btn btn-outline btn-xs" onclick="toggleDescriptions()">🙈 Ẩn mô tả</button>
+        <button id="btn-theme" class="btn btn-outline btn-xs" onclick="toggleTheme()">🌙 Chế độ tối</button>
+        <button id="btnHomeTop" class="btn btn-outline btn-xs hidden" onclick="confirmGoHome()">← Trang chủ</button>
+      </div>
+    </header>
+
+    <!-- 1. TRANG CHỦ (BỐ CỤC 2 CỘT: TRÁI ĐIỀU KHIỂN | PHẢI SÁCH TOPICS 3D) -->
+    <section id="view-home" class="view">
+      <div class="home-grid">
+        <!-- Cột trái -->
+        <div class="home-left-panel">
+          <div class="home-name-box">
+            <div id="home-greeting" class="home-greeting-line"></div>
+            <label for="user-name-input">Tên của bạn (không bắt buộc):</label>
+            <input
+              type="text"
+              id="user-name-input"
+              class="name-input"
+              placeholder="Ví dụ: Minh, Lan..."
+              maxlength="40"
+              oninput="saveUserName()"
+            />
+          </div>
+
+          <!-- Nút làm tiếp bài đang dở (chỉ hiện khi có bài đang lưu dở) -->
+          <div id="resume-box" class="resume-box hidden">
+            <div>
+              <strong>▶️ Bài kiểm tra đang làm dở</strong>
+              <small id="resume-info"></small>
+            </div>
+            <div class="resume-actions">
+              <button class="btn btn-primary btn-xs" onclick="resumeInProgressQuiz()">▶️ Làm tiếp</button>
+              <button class="btn btn-soft-orange btn-xs" onclick="discardInProgressQuiz()">🗑️ Xóa bài dở</button>
+            </div>
+          </div>
+
+          <div class="home-main-stack">
+            <button class="btn btn-secondary home-main-btn" onclick="showReview()">
+              <span class="home-main-btn-inner">
+                <span class="home-main-btn-icon">📖</span>
+                <span>
+                  <span>Xem kiến thức</span>
+                  <span class="home-main-btn-sub ui-desc">Tìm kiếm &amp; ôn lý thuyết <span class="js-topic-count">7</span> chủ đề</span>
+                </span>
+              </span>
+              <span>→</span>
+            </button>
+
+            <button class="btn btn-primary home-main-btn" onclick="showLevelSelect()">
+              <span class="home-main-btn-inner">
+                <span class="home-main-btn-icon">📝</span>
+                <span>
+                  <span>Làm bài kiểm tra</span>
+                  <span class="home-main-btn-sub ui-desc">Tự chọn nguồn đề, chủ đề, số câu &amp; mức độ</span>
+                </span>
+              </span>
+              <span>→</span>
+            </button>
+          </div>
+
+          <div class="home-sub-grid">
+            <button class="btn btn-outline home-sub-btn" onclick="showSavedTests()">
+              <span class="sub-ico">🗂️</span>
+              <span>Đề đã lưu (<span id="home-saved-count">0</span>)</span>
+            </button>
+            <button class="btn btn-outline home-sub-btn" onclick="openBankStatsModal()">
+              <span class="sub-ico">📚</span>
+              <span>Ngân hàng (<span class="js-bank-count">0</span>)</span>
+            </button>
+            <button class="btn btn-outline home-sub-btn" onclick="showHistory()">
+              <span class="sub-ico">📈</span>
+              <span>Lịch sử &amp; tiến bộ</span>
+            </button>
+            <button class="btn btn-outline home-sub-btn" onclick="showSettings()">
+              <span class="sub-ico">⚙️</span>
+              <span>Cài đặt</span>
+            </button>
+          </div>
+
+          <!-- Thanh chức năng Online theo 3 cấp phân quyền -->
+          <div class="role-nav-strip js-online-only hidden">
+            <button class="btn btn-secondary home-sub-btn" onclick="ExamRoom.showExamHub()">
+              <span class="sub-ico">🏫</span>
+              <span>Phòng thi (40–60)</span>
+            </button>
+            <button class="btn btn-outline home-sub-btn" onclick="RolePanels.showSubmitForApprovalModal()">
+              <span class="sub-ico">📤</span>
+              <span>Gửi đề chờ duyệt</span>
+            </button>
+            <button class="btn btn-warning home-sub-btn js-manager-only hidden" onclick="RolePanels.showManagerPanel()">
+              <span class="sub-ico">📋</span>
+              <span>Duyệt đề (GV)</span>
+            </button>
+            <button class="btn btn-soft-orange home-sub-btn js-admin-only hidden" onclick="RolePanels.showAdminPanel()">
+              <span class="sub-ico">🛡️</span>
+              <span>Quản trị (Admin)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cột phải: Cuốn sách 3D lật 2 trang thật (chỉ xem mục lục chủ đề, không cuộn) -->
+        <div class="home-right-panel">
+          <div class="book-stage">
+            <div id="home-topics-book" class="real-book book-morph-active" onclick="handleHomeBookClick(event)">
+              <div class="book-pages-edge"></div>
+
+              <!-- Bìa sách khi đóng -->
+              <div class="book-cover" role="button" tabindex="0" aria-label="Mở sách Topics">
+                <span class="book-cover-badge">Grammar Guide</span>
+                <div class="book-cover-center">
+                  <div class="book-cover-title">Topics</div>
+                  <div class="book-cover-sub ui-desc">Mục lục <span class="js-topic-count">7</span> chủ điểm ngữ pháp</div>
+                </div>
+                <div class="book-cover-footer">
+                  <span>📘 <span class="js-topic-count">7</span> chủ đề</span>
+                  <span>👆 Bấm để mở</span>
+                </div>
+              </div>
+
+              <!-- 2 trang sách mở ra -->
+              <div class="book-spread" onclick="event.stopPropagation()">
+                <div class="book-top-edge-actions">
+                  <button type="button" class="book-edge-btn" onclick="toggleHomeTopicsBook(false)">✕ Đóng sách</button>
+                </div>
+                <div id="home-book-flip-sheet" class="book-flip-sheet"></div>
+
+                <!-- Trang trái -->
+                <div class="book-page book-page-left">
+                  <div class="book-page-heading">
+                    <span>📖 Topics</span>
+                    <span id="home-book-left-pnum" style="font-size:0.76rem; color:var(--muted);">Trang 1</span>
+                  </div>
+                  <div id="home-book-left-list" class="book-toc-lines"></div>
+                  <div class="book-page-footer">
+                    <button id="home-book-prev" type="button" class="book-nav-btn" onclick="flipHomeBookPage(-1)">◀ Trước</button>
+                    <span id="home-book-spread-info">1 / 1</span>
+                  </div>
+                </div>
+
+                <!-- Trang phải -->
+                <div class="book-page book-page-right">
+                  <div class="book-page-heading">
+                    <span>Danh sách</span>
+                    <span id="home-book-right-pnum" style="font-size:0.76rem; color:var(--muted);">Trang 2</span>
+                  </div>
+                  <div id="home-book-right-list" class="book-toc-lines"></div>
+                  <div class="book-page-footer">
+                    <span style="font-size:0.74rem; color:var(--muted);">Chỉ xem mục lục</span>
+                    <button id="home-book-next" type="button" class="book-nav-btn" onclick="flipHomeBookPage(1)">Sau ▶</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. XEM KIẾN THỨC (2 CỘT: TRÁI ĐIỀU KHIỂN | PHẢI CUỐN SÁCH MỞ SẴN) -->
+    <section id="view-review" class="view hidden">
+      <div class="review-split-grid">
+        <!-- Cột trái -->
+        <div class="review-left-panel">
+          <div class="review-left-title">📖 Kiến thức (<span class="js-topic-count">7</span> chủ đề)</div>
+          <input
+            type="text"
+            id="review-search-input"
+            class="form-input"
+            placeholder="🔍 Tìm kiếm chủ đề (vd: hien tai, to be...)"
+            oninput="handleReviewSearchInput()"
+          />
+          <div id="review-search-count" class="review-left-meta"></div>
+
+          <div class="review-action-pair js-manager-only">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openTopicEditor(null)">➕ Thêm chủ đề mới</button>
+            <button id="btn-review-delete-topic" type="button" class="btn btn-soft-orange btn-sm" onclick="deleteSelectedReviewTopic()" disabled>🗑️ Xóa chủ đề</button>
+          </div>
+
+          <button type="button" class="btn btn-primary" style="width:100%; margin-top:auto;" onclick="practiceFromReview()">📝 Làm bài Test →</button>
+        </div>
+
+        <!-- Cột phải: Cuốn sách mở sẵn (chọn chủ đề để xem nội dung, nút Sửa lý thuyết trên mép phải) -->
+        <div class="review-right-panel">
+          <div class="book-stage">
+            <div id="review-topics-book" class="real-book is-open">
+              <div class="book-spread">
+                <!-- Nút trên mép góc phải cuốn sách -->
+                <div class="book-top-edge-actions">
+                  <button id="btn-review-back-toc" type="button" class="book-edge-btn hidden" onclick="returnToReviewBookToc()">📖 Mục lục</button>
+                  <button id="btn-review-edit-edge" type="button" class="book-edge-btn js-manager-only" onclick="editSelectedReviewTopic()" disabled>✏️ Sửa lý thuyết</button>
+                </div>
+                <div id="review-book-flip-sheet" class="book-flip-sheet"></div>
+
+                <!-- Trang trái -->
+                <div class="book-page book-page-left">
+                  <div class="book-page-heading">
+                    <span id="review-book-left-title">📖 Topics</span>
+                    <span id="review-book-left-badge" style="font-size:0.75rem; color:var(--muted);">Trang 1</span>
+                  </div>
+                  <div id="review-book-left-body" class="book-content-body"></div>
+                  <div class="book-page-footer">
+                    <button id="review-book-prev" type="button" class="book-nav-btn" onclick="flipReviewBook(-1)">◀ Trước</button>
+                    <span id="review-book-page-info">1 / 1</span>
+                  </div>
+                </div>
+
+                <!-- Trang phải -->
+                <div class="book-page book-page-right">
+                  <div class="book-page-heading">
+                    <span id="review-book-right-title">Danh sách</span>
+                    <span id="review-book-right-badge" style="font-size:0.75rem; color:var(--muted);">Trang 2</span>
+                  </div>
+                  <div id="review-book-right-body" class="book-content-body"></div>
+                  <div class="book-page-footer">
+                    <span id="review-book-right-hint" style="font-size:0.74rem; color:var(--muted);">Bấm chủ đề để xem</span>
+                    <button id="review-book-next" type="button" class="book-nav-btn" onclick="flipReviewBook(1)">Sau ▶</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODAL THÊM / SỬA CHỦ ĐỀ -->
+    <div id="topic-editor-modal" class="modal-backdrop hidden" onclick="handleTopicModalBackdropClick(event)">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="topic-editor-title">➕ Thêm chủ đề mới</h3>
+          <button class="btn btn-outline btn-xs" onclick="closeTopicEditor()">✕ Đóng</button>
+        </div>
+
+        <!-- Gợi ý prompt tạo lý thuyết chuẩn bằng AI chat -->
+        <div class="prompt-helper-box" style="margin-bottom:16px;">
+          <div class="prompt-helper-title">💡 Tạo nhanh lý thuyết bằng AI chat (không sợ lệch chuẩn)</div>
+          <div class="ui-desc" style="font-size:0.84rem; color:var(--muted); margin-bottom:10px;">
+            Nhập tên chủ đề vào ô <strong>Tên chủ đề</strong> bên dưới → bấm <strong>Chép prompt tạo lý thuyết</strong> gửi cho AI chat → dán JSON AI trả về vào ô dưới đây để tự điền toàn bộ lý thuyết.
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <button class="btn btn-secondary btn-xs" onclick="copyTheoryPromptForTopic()">📋 Chép prompt tạo lý thuyết</button>
+            <button class="btn btn-primary btn-xs" onclick="autoFillTopicFromJson()">⚡ Tự điền từ JSON</button>
+          </div>
+          <textarea
+            id="topic-json-autofill"
+            class="form-textarea"
+            style="min-height:76px; font-size:0.84rem;"
+            placeholder='Dán khối JSON lý thuyết AI trả về vào đây rồi bấm "⚡ Tự điền từ JSON"...'
+            spellcheck="false"
+          ></textarea>
+          <div id="topic-editor-status" class="status-banner hidden" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="te-name">Tên chủ đề đầy đủ *</label>
+            <input type="text" id="te-name" class="form-input" placeholder="Ví dụ: Should / Shouldn't (Lời khuyên)" oninput="autoFillTopicIdFromName()" />
+          </div>
+          <div class="form-field">
+            <label for="te-id">Mã chủ đề (ID) *</label>
+            <input type="text" id="te-id" class="form-input" placeholder="Ví dụ: modal_should" spellcheck="false" />
+            <small id="te-id-help">Chỉ dùng chữ thường, số và dấu gạch dưới (_). Tự tạo từ tên.</small>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="te-short">Tên ngắn gọn (hiển thị trên chip &amp; bộ lọc)</label>
+          <input type="text" id="te-short" class="form-input" placeholder="Ví dụ: Should / Shouldn't (bỏ trống sẽ tự rút gọn)" />
+        </div>
+
+        <div class="form-field">
+          <label for="te-ainotes">Phạm vi kiến thức cho AI (aiNotes)</label>
+          <textarea id="te-ainotes" class="form-textarea" style="min-height:68px; font-family:inherit;" placeholder="Mô tả phạm vi để AI tạo câu bám sát, không lạc đề..."></textarea>
+        </div>
+
+        <div class="form-field">
+          <label for="te-formula">Công thức trọng tâm *</label>
+          <textarea id="te-formula" class="form-textarea" style="min-height:84px;" placeholder="(+) S + should + V-nguyên mẫu&#10;(-) S + shouldn't + V-nguyên mẫu&#10;(?) Should + S + V-nguyên mẫu?"></textarea>
+        </div>
+
+        <div class="form-field">
+          <label for="te-examples">Ví dụ song ngữ (mỗi dòng 1 ví dụ theo dạng: Câu tiếng Anh | Nghĩa tiếng Việt)</label>
+          <textarea id="te-examples" class="form-textarea" style="min-height:86px; font-family:inherit;" placeholder="You should sleep early. | Bạn nên ngủ sớm.&#10;He shouldn't eat too much candy. | Cậu ấy không nên ăn quá nhiều kẹo."></textarea>
+        </div>
+
+        <div class="form-field">
+          <label for="te-tip">Mẹo nhớ nhanh *</label>
+          <textarea id="te-tip" class="form-textarea" style="min-height:64px; font-family:inherit;" placeholder="Mẹo ngắn gọn giúp nhận diện nhanh khi làm bài..."></textarea>
+        </div>
+
+        <div class="form-field">
+          <label for="te-advice">Lời khuyên ôn tập (hiện khi làm sai chủ đề này)</label>
+          <textarea id="te-advice" class="form-textarea" style="min-height:64px; font-family:inherit;" placeholder="Bỏ trống sẽ tự lấy theo Mẹo nhớ nhanh."></textarea>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px; flex-wrap:wrap; margin-top:16px;">
+          <button class="btn btn-outline btn-sm" onclick="closeTopicEditor()">Hủy</button>
+          <button class="btn btn-primary btn-sm" onclick="saveTopicFromEditor()">💾 Lưu chủ đề</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. TẠO BÀI KIỂM TRA (MỖI MỤC 1 HÀNG CUỘN NGANG + 4 KIỂU BÀI) -->
+    <section id="view-level" class="view hidden">
+      <div class="section-header" style="max-width:880px; margin:0 auto 16px;">
+        <h2>🎯 Tạo bài kiểm tra</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="openBankStatsModal()">📚 Ngân hàng (<span class="js-bank-count">0</span> câu)</button>
+          <button class="btn btn-outline btn-sm" onclick="showSettings()">⚙️ Cài đặt AI</button>
+          <button class="btn btn-outline btn-sm" onclick="showReview()">📖 Xem kiến thức</button>
+        </div>
+      </div>
+
+      <!-- Khung đề AI tải dở (nếu có) -->
+      <div id="partial-draft-banner" class="partial-draft-banner hidden" style="max-width:880px; margin:0 auto 14px;">
+        <div>
+          <strong>⏸️ Có đề AI đang tải dở</strong>
+          <div id="partial-draft-info" style="font-size:0.88rem; margin-top:2px;"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="retryPartialAIQuiz()">🔄 Thử tải tiếp phần còn thiếu</button>
+          <button class="btn btn-secondary btn-sm" onclick="finishPartialWithBank()">📚 Bù ngân hàng &amp; làm ngay</button>
+          <button class="btn btn-outline btn-xs" onclick="discardPartialDraft()">✕ Bỏ</button>
+        </div>
+      </div>
+
+      <div class="quiz-setup-stack">
+        <!-- Bước 1: Nguồn đề (1 hàng cuộn ngang) -->
+        <div class="quiz-setup-card">
+          <div class="setup-step-title">1️⃣ Chọn nguồn đề:</div>
+          <div class="hscroll-wrap">
+            <button type="button" class="hscroll-btn" aria-label="Cuộn trái" onclick="scrollRow('source-options-row', -240)">◀</button>
+            <div id="source-options-row" class="source-options">
+              <button id="src-btn-ai" class="source-btn" onclick="selectQuizSource('ai')">🤖 AI tạo đề mới</button>
+              <button id="src-btn-ai-search" class="source-btn" onclick="selectQuizSource('ai_search')">🌐 AI tìm trên mạng</button>
+              <button id="src-btn-paste" class="source-btn" onclick="selectQuizSource('paste')">📋 Dán bài tập của tôi</button>
+              <button id="src-btn-json" class="source-btn" onclick="selectQuizSource('json_paste')">⚡ Dán JSON (0 tốn API)</button>
+              <button id="src-btn-bank" class="source-btn" onclick="selectQuizSource('bank')">📚 Ngân hàng có sẵn</button>
+            </div>
+            <button type="button" class="hscroll-btn" aria-label="Cuộn phải" onclick="scrollRow('source-options-row', 240)">▶</button>
+          </div>
+          <div id="source-note" class="source-note"></div>
+        </div>
+
+        <!-- Khu vực Dán bài tập của tôi (hiện khi chọn nguồn 'paste') -->
+        <div id="paste-panel" class="quiz-setup-card hidden">
+          <h3 style="font-size:1.08rem; margin-bottom:6px;">📋 Dán bài tập của tôi</h3>
+          <p class="ui-desc" style="color:var(--muted); font-size:0.88rem; margin-bottom:10px;">
+            Dán bài tập tiếng Anh bạn chép từ web, sách hoặc file. Gemini sẽ tự chuyển sang trắc nghiệm A–D kèm giải thích tiếng Việt và phân loại vào <span class="js-topic-count">7</span> chủ đề.
+          </p>
+          <textarea
+            id="paste-exercise-input"
+            class="form-textarea paste-area"
+            placeholder="Ví dụ:&#10;1. She (go) _____ to school every day.&#10;2. There _____ two apples on the table.&#10;3. How _____ water do you drink?&#10;..."
+          ></textarea>
+
+          <div class="paste-actions-row">
+            <button id="btn-convert-paste" class="btn btn-primary btn-sm" onclick="convertPastedExercises()">🤖 Chuyển thành câu trắc nghiệm</button>
+            <button class="btn btn-outline btn-sm" onclick="clearPastedPanel()">🧹 Xóa nội dung</button>
+          </div>
+
+          <div id="paste-status" class="status-banner hidden"></div>
+
+          <div id="paste-result-box" class="paste-result-box hidden">
+            <strong id="paste-result-title">✅ Đã chuyển đổi thành công!</strong>
+            <div id="paste-topic-pills" class="paste-topic-pills"></div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="btn-start-pasted-now" class="btn btn-primary btn-sm" onclick="startPastedQuizNow()">📝 Làm ngay các câu này</button>
+              <div id="paste-topup-wrap" class="paste-topup-wrap hidden">
+                <select id="paste-target-select" class="filter-select" onchange="updatePasteTopUpLabel()" aria-label="Mục tiêu số câu"></select>
+                <button id="btn-topup-pasted" class="btn btn-secondary btn-sm" onclick="topUpPastedQuiz()">✨ AI bổ sung cho đủ 50 câu</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Khu vực Dán JSON trực tiếp (0 tốn API, hiện khi chọn nguồn 'json_paste') -->
+        <div id="json-paste-panel" class="quiz-setup-card hidden">
+          <h3 style="font-size:1.08rem; margin-bottom:6px;">⚡ Dán JSON từ AI chat (0 tốn API)</h3>
+          <p class="ui-desc" style="color:var(--muted); font-size:0.88rem; margin-bottom:12px;">
+            Tự tạo đề đa dạng (Trắc nghiệm, Điền từ, Sắp xếp câu, Viết lại câu) bằng AI chat bất kỳ rồi dán JSON vào đây để làm ngay mà <strong>không tốn lượt API</strong>.
+          </p>
+
+          <div class="prompt-helper-box">
+            <div class="step-head" style="margin-bottom:6px;">
+              <div>
+                <div class="prompt-helper-title">💡 Gợi ý prompt tạo đề chuẩn cho AI</div>
+                <div class="ui-desc" style="font-size:0.83rem; color:var(--muted);">
+                  Chọn mức độ, chủ đề, kiểu bài và số câu — prompt tự gắn chuẩn JSON và quy tắc đa dạng ngữ cảnh.
+                </div>
+              </div>
+              <button id="btn-toggle-prompt-preview" class="btn btn-outline btn-xs" onclick="toggleJsonPromptPreview()">🙈 Ẩn prompt</button>
+            </div>
+
+            <div class="paste-actions-row" style="margin-top:8px; margin-bottom:10px;">
+              <select id="json-prompt-level" class="filter-select" onchange="refreshJsonPromptPreview()" aria-label="Mức độ cho prompt mẫu">
+                <option value="basic">Mức: Cơ bản</option>
+                <option value="medium">Mức: Trung bình</option>
+                <option value="hard">Mức: Nâng cao</option>
+                <option value="all" selected>Mức: Cả 3 mức</option>
+              </select>
+              <select id="json-prompt-count" class="filter-select" onchange="refreshJsonPromptPreview()" aria-label="Số câu cho prompt mẫu">
+                <option value="10">10 câu</option>
+                <option value="20">20 câu</option>
+                <option value="30" selected>30 câu</option>
+                <option value="40">40 câu</option>
+                <option value="50">50 câu</option>
+              </select>
+              <button class="btn btn-primary btn-sm" onclick="copyJsonPromptTemplate()">📋 Chép prompt này</button>
+              <button class="btn btn-outline btn-xs" onclick="refreshJsonPromptPreview(true)">🔄 Đổi ngữ cảnh</button>
+            </div>
+
+            <div class="step-head" style="margin-bottom:6px;">
+              <span style="font-size:0.85rem; font-weight:600; color:var(--muted);">
+                Chủ đề muốn AI tạo (<span id="json-topic-selected-count">0</span>/<span class="js-topic-count">7</span>):
+              </span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-outline btn-xs" onclick="setAllJsonTopics(true)">Chọn tất cả</button>
+                <button class="btn btn-outline btn-xs" onclick="setAllJsonTopics(false)">Bỏ chọn</button>
+              </div>
+            </div>
+            <div id="json-topic-picker" class="topic-picker-grid" style="margin-bottom:10px;"></div>
+
+            <div class="step-head" style="margin-bottom:6px;">
+              <span style="font-size:0.85rem; font-weight:600; color:var(--muted);">
+                Kiểu bài muốn AI tạo (<span id="json-type-selected-count">4</span>/4):
+              </span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-outline btn-xs" onclick="setAllJsonTypes(true)">Chọn tất cả</button>
+                <button class="btn btn-outline btn-xs" onclick="setAllJsonTypes(false)">Bỏ chọn</button>
+              </div>
+            </div>
+            <div id="json-type-picker" class="topic-picker-grid"></div>
+
+            <textarea
+              id="json-prompt-preview"
+              class="form-textarea prompt-preview-area"
+              readonly
+              spellcheck="false"
+              aria-label="Nội dung gợi ý prompt tạo đề"
+            ></textarea>
+          </div>
+
+          <div class="settings-label-row" style="margin-bottom:8px;">
+            <label for="json-paste-input" style="font-weight:700; font-size:0.92rem;">
+              📥 Dán JSON AI trả về vào đây (làm mờ sẵn để tránh lộ đáp án):
+            </label>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="btn-toggle-json-blur" class="btn btn-outline btn-xs" onclick="toggleJsonPasteBlur()">👁️ Hiện nội dung</button>
+              <button class="btn btn-outline btn-xs" onclick="triggerJsonFileUpload()">📂 Tải file (.json / .egb)</button>
+              <input type="file" id="json-file-upload-input" accept=".json,.egb,.txt,application/json,text/plain" class="hidden" onchange="handleJsonFileUpload(event)" />
+            </div>
+          </div>
+          <textarea
+            id="json-paste-input"
+            class="form-textarea paste-area blurred-paste"
+            style="font-family: 'Consolas', 'Courier New', monospace; font-size: 0.88rem;"
+            placeholder='Dán mảng JSON nén 1 dòng (hoặc khối ```json ... ```) vào đây...'
+            spellcheck="false"
+          ></textarea>
+
+          <label class="save-bank-check">
+            <input type="checkbox" id="chk-save-to-bank" checked />
+            <span>💾 Tự động lưu các câu mới hợp lệ vào Ngân hàng câu hỏi (tự bỏ qua câu trùng)</span>
+          </label>
+
+          <div class="paste-actions-row">
+            <button class="btn btn-primary btn-sm" onclick="parseDirectJsonExercises()">✅ Duyệt &amp; Nạp đề</button>
+            <button class="btn btn-outline btn-sm" onclick="clearJsonPastePanel()">🧹 Xóa nội dung</button>
+          </div>
+
+          <div id="json-paste-status" class="status-banner hidden"></div>
+
+          <div id="json-paste-result-box" class="paste-result-box hidden">
+            <strong id="json-paste-result-title">✅ Đã duyệt đề thành công!</strong>
+            <ul id="json-audit-list" class="audit-summary-list"></ul>
+            <div id="json-paste-topic-pills" class="paste-topic-pills"></div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button id="btn-start-json-now" class="btn btn-primary btn-sm" onclick="startDirectJsonQuizNow()">📝 Bắt đầu làm bài</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bước 2, 3, 4, 5 tách thành từng thẻ riêng biệt, mỗi thẻ 1 hàng cuộn ngang -->
+        <div id="level-grid-wrap" style="display:flex; flex-direction:column; gap:18px;">
+          <!-- Bước 2: Chọn chủ đề (Ô tìm kiếm + Cuốn sách 2 trang mở sẵn có ô tick phía sau) -->
+          <div class="quiz-setup-card">
+            <div class="step-head">
+              <div class="setup-step-title" style="margin-bottom:0;">
+                2️⃣ Chọn chủ đề (<span id="quiz-topic-selected-count">0</span>/<span class="js-topic-count">7</span>):
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-outline btn-xs" onclick="setAllQuizTopics(true)">Chọn tất cả</button>
+                <button class="btn btn-outline btn-xs" onclick="setAllQuizTopics(false)">Bỏ chọn</button>
+              </div>
+            </div>
+
+            <div style="margin-bottom:10px;">
+              <input
+                type="text"
+                id="setup-topic-search-input"
+                class="form-input"
+                placeholder="🔍 Tìm kiếm chủ đề cần chọn (vd: hien tai, to be, how much...)"
+                oninput="handleSetupTopicSearch()"
+              />
+            </div>
+
+            <div class="book-stage setup-book-stage">
+              <div id="setup-topics-book" class="real-book setup-book is-open">
+                <div class="book-spread">
+                  <div id="setup-book-flip-sheet" class="book-flip-sheet"></div>
+
+                  <!-- Trang trái -->
+                  <div class="book-page book-page-left">
+                    <div class="book-page-heading">
+                      <span>📖 Chọn chủ đề</span>
+                      <span id="setup-book-left-pnum" style="font-size:0.76rem; color:var(--muted);">Trang 1</span>
+                    </div>
+                    <div id="setup-book-left-list" class="book-toc-lines"></div>
+                    <div class="book-page-footer">
+                      <button id="setup-book-prev" type="button" class="book-nav-btn" onclick="flipSetupBookPage(-1)">◀ Trước</button>
+                      <span id="setup-book-spread-info">Tờ 1/1</span>
+                    </div>
+                  </div>
+
+                  <!-- Trang phải -->
+                  <div class="book-page book-page-right">
+                    <div class="book-page-heading">
+                      <span>Tick để chọn</span>
+                      <span id="setup-book-right-pnum" style="font-size:0.76rem; color:var(--muted);">Trang 2</span>
+                    </div>
+                    <div id="setup-book-right-list" class="book-toc-lines"></div>
+                    <div class="book-page-footer">
+                      <span id="setup-book-match-info" style="font-size:0.74rem; color:var(--muted);">Bấm vào dòng để tick</span>
+                      <button id="setup-book-next" type="button" class="book-nav-btn" onclick="flipSetupBookPage(1)">Sau ▶</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="setup-selected-topics-summary" class="setup-selected-summary"></div>
+            <div id="quiz-topic-empty-warn" class="bank-avail-note hidden">⚠️ Vui lòng chọn ít nhất 1 chủ đề.</div>
+            <div id="bank-avail-note" class="bank-avail-note hidden"></div>
+          </div>
+
+          <!-- Bước 3: Chọn kiểu bài (tự chọn 1 hoặc nhiều kiểu) -->
+          <div class="quiz-setup-card">
+            <div class="step-head">
+              <div class="setup-step-title" style="margin-bottom:0;">
+                3️⃣ Chọn kiểu bài (<span id="quiz-type-selected-count">4</span>/4):
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn-outline btn-xs" onclick="setAllQuizTypes(true)">Chọn tất cả</button>
+                <button class="btn btn-outline btn-xs" onclick="setAllQuizTypes(false)">Bỏ chọn</button>
+              </div>
+            </div>
+            <div class="hscroll-wrap">
+              <button type="button" class="hscroll-btn" aria-label="Cuộn trái" onclick="scrollRow('quiz-type-picker', -240)">◀</button>
+              <div id="quiz-type-picker" class="topic-picker-grid"></div>
+              <button type="button" class="hscroll-btn" aria-label="Cuộn phải" onclick="scrollRow('quiz-type-picker', 240)">▶</button>
+            </div>
+            <div id="quiz-type-empty-warn" class="bank-avail-note hidden">⚠️ Vui lòng chọn ít nhất 1 kiểu bài.</div>
+          </div>
+
+          <!-- Bước 4: Chọn số câu -->
+          <div class="quiz-setup-card">
+            <div class="setup-step-title">4️⃣ Chọn số câu:</div>
+            <div class="hscroll-wrap">
+              <button type="button" class="hscroll-btn" aria-label="Cuộn trái" onclick="scrollRow('count-options', -240)">◀</button>
+              <div id="count-options" class="count-options"></div>
+              <button type="button" class="hscroll-btn" aria-label="Cuộn phải" onclick="scrollRow('count-options', 240)">▶</button>
+            </div>
+          </div>
+
+          <!-- Bước 5: Chọn mức độ -->
+          <div class="quiz-setup-card">
+            <div class="setup-step-title">5️⃣ Chọn mức độ:</div>
+            <div class="hscroll-wrap">
+              <button type="button" class="hscroll-btn" aria-label="Cuộn trái" onclick="scrollRow('level-grid', -240)">◀</button>
+              <div id="level-grid" class="level-grid"></div>
+              <button type="button" class="hscroll-btn" aria-label="Cuộn phải" onclick="scrollRow('level-grid', 240)">▶</button>
+            </div>
+          </div>
+
+          <div id="level-balance-note" class="note-box" style="margin-top:0;"></div>
+        </div>
+
+        <!-- Thanh nút Tạo đề: chỉ sáng lên khi chọn đủ -->
+        <div id="quiz-setup-footer" class="quiz-setup-footer">
+          <div id="setup-ready-hint" class="setup-ready-hint">Hãy chọn Số câu và Mức độ để kích hoạt nút Tạo đề.</div>
+          <button id="btn-confirm-create-quiz" class="btn btn-create-quiz" onclick="confirmAndStartQuiz()" disabled>🚀 Tạo đề</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3B. MÀN HÌNH CHỜ AI SOẠN ĐỀ -->
+    <section id="view-loading" class="view hidden">
+      <div class="loading-card">
+        <div id="loading-spinner" class="spinner"></div>
+        <h2 id="loading-title">Đang soạn đề...</h2>
+        <p id="loading-subtitle" class="ui-desc" style="color:var(--muted); margin:8px 0 16px; font-size:0.94rem;">
+          Gemini AI đang tạo câu hỏi mới, kiểm tra định dạng và chống trùng lặp...
+        </p>
+
+        <div id="loading-key-log" class="loading-key-log hidden"></div>
+
+        <div class="progress-wrap">
+          <div id="loading-progress-bar" class="progress-bar"></div>
+        </div>
+        <div id="loading-topics" class="loading-topics"></div>
+
+        <!-- Khung xử lý khi đề AI chỉ tải được một phần -->
+        <div id="partial-actions-box" class="partial-actions-box hidden">
+          <strong id="partial-actions-title">⚠️ AI chưa tải đủ số câu</strong>
+          <p id="partial-actions-desc" style="font-size:0.9rem; margin-top:4px;"></p>
+          <div class="partial-actions-row">
+            <button class="btn btn-primary btn-sm" onclick="retryPartialAIQuiz()">🔄 Thử tải tiếp phần còn thiếu</button>
+            <button class="btn btn-secondary btn-sm" onclick="finishPartialWithBank()">📚 Bù bằng ngân hàng &amp; làm ngay</button>
+            <button class="btn btn-outline btn-sm" onclick="showSettings()">⚙️ Mở Cài đặt key</button>
+          </div>
+        </div>
+
+        <div style="margin-top:16px;">
+          <button id="btn-cancel-ai" class="btn btn-outline btn-sm" onclick="cancelAIGeneration()">Hủy và quay lại</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. LÀM BÀI KIỂM TRA -->
+    <section id="view-quiz" class="view hidden">
+      <div class="quiz-box">
+        <!-- Thông báo thân thiện nếu một phần đề dùng ngân hàng dự phòng -->
+        <div id="ai-fallback-banner" class="ai-fallback-banner hidden">
+          ℹ️ AI đang bận, một phần đề dùng ngân hàng có sẵn.
+        </div>
+
+        <!-- Hàng trên: Tiến độ, nhãn mức độ, nhãn câu ôn lại, Lưu tiến độ & Thoát -->
+        <div class="quiz-top-row">
+          <div>
+            <strong id="quiz-progress-text">Câu 1 / 50</strong>
+            <span id="quiz-level-badge" class="level-tag tag-basic" style="margin-left:8px;">Cơ bản</span>
+            <span id="quiz-type-badge" class="q-type-pill">🔘 Trắc nghiệm</span>
+            <span id="quiz-review-badge" class="tag-review hidden">🔁 Câu ôn lại</span>
+          </div>
+          <div class="quiz-top-actions">
+            <button class="btn btn-secondary btn-xs" onclick="saveProgressAndExit()">💾 Lưu tiến độ &amp; thoát</button>
+            <button class="btn btn-outline btn-xs" onclick="confirmGoHome()">✕ Thoát</button>
+          </div>
+        </div>
+
+        <!-- Hàng phụ: Chủ đề & số câu đúng + số sao -->
+        <div class="quiz-meta">
+          <div id="quiz-topic-label" style="font-weight:600; color:var(--primary);"></div>
+          <div class="quiz-live-stats">
+            <span class="stat-pill" id="live-correct">✅ 0 đúng</span>
+            <span class="stat-pill" id="live-stars">⭐ 0 sao</span>
+          </div>
+        </div>
+
+        <div class="progress-wrap">
+          <div id="quiz-progress-bar" class="progress-bar"></div>
+        </div>
+
+        <!-- Câu hỏi + đáp án (có hiệu ứng trượt khi sang câu mới) -->
+        <div id="quiz-question-stage" class="question-stage">
+          <div class="question-header">
+            <div id="question-text" class="question-text"></div>
+            <div id="audio-controls" class="audio-controls">
+              <button id="btn-speak-q" class="btn btn-secondary btn-xs" onclick="speakQuestion()">🔊 Đọc câu hỏi</button>
+              <button id="btn-speed" class="btn btn-outline btn-xs" onclick="toggleSpeechRate()">Tốc độ: 1x</button>
+            </div>
+          </div>
+
+          <div id="options-list" class="options-list"></div>
+          <div id="interactive-answer-area" class="interactive-answer-area hidden"></div>
+        </div>
+
+        <div id="hint-box" class="hint-box hidden"></div>
+        <div id="explanation-box" class="explanation-box hidden"></div>
+
+        <div class="quiz-footer">
+          <div class="quiz-footer-left">
+            <button id="btn-hint" class="btn btn-warning btn-sm" onclick="toggleHint()">💡 Gợi ý</button>
+            <button id="btn-speak-full" class="btn btn-secondary btn-sm hidden" onclick="speakFullSentence()">🔊 Nghe câu hoàn chỉnh</button>
+          </div>
+          <button id="btn-next" class="btn btn-primary hidden" onclick="nextQuestion()">Câu tiếp theo →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. KẾT QUẢ -->
+    <section id="view-result" class="view hidden">
+      <div class="panel-card">
+        <div class="score-banner">
+          <div class="score-circle">
+            <strong id="res-score">0/50</strong>
+            <span id="res-percent">0%</span>
+          </div>
+          <div id="res-stars" class="result-stars"></div>
+          <div id="res-rank" class="result-rank"></div>
+          <h2 id="res-title">Hoàn thành bài kiểm tra!</h2>
+          <p id="res-subtitle" style="color:var(--muted); margin-top:6px;"></p>
+          <p id="res-autosave-note" style="color:var(--success); font-size:0.88rem; font-weight:600; margin-top:8px;"></p>
+        </div>
+
+        <h3>📊 Thống kê chi tiết theo <span class="js-topic-count">7</span> chủ đề</h3>
+        <p id="res-short-note" class="hidden" style="color:var(--muted); font-size:0.88rem; margin-top:4px;">ℹ️ Đề ngắn nên thống kê theo chủ đề chỉ mang tính tham khảo.</p>
+        <div class="table-scroll">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th>Chủ đề</th>
+                <th>Số câu</th>
+                <th>Đúng</th>
+                <th>Sai</th>
+                <th>Tỉ lệ</th>
+              </tr>
+            </thead>
+            <tbody id="res-stats-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Gợi ý tập trung -->
+        <div id="res-recommend" class="recommend-box"></div>
+
+        <!-- Xem lại câu sai -->
+        <div id="wrong-review-section" class="wrong-review-section">
+          <h3>📝 Xem lại câu sai (<span id="wrong-count-label">0</span> câu)</h3>
+          <div id="wrong-list" class="wrong-list"></div>
+        </div>
+
+        <div class="result-actions">
+          <button id="btn-retry-wrong" class="btn btn-soft-orange" onclick="startWrongOnlyQuiz()">🔁 Làm lại chỉ các câu sai</button>
+          <button class="btn btn-primary" onclick="retryQuiz()">🔄 Làm lại mức này</button>
+          <button class="btn btn-secondary" onclick="showLevelSelect()">🎯 Chọn mức khác</button>
+          <button class="btn btn-outline" onclick="showSavedTests()">🗂️ Xem đề đã lưu</button>
+          <button class="btn btn-outline" onclick="goHome()">🏠 Về trang chủ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. ĐỀ ĐÃ LƯU -->
+    <section id="view-saved" class="view hidden">
+      <div class="section-header">
+        <h2>🗂️ Đề đã lưu</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="exportSavedTestsJSON()">⬇️ Xuất ra file JSON</button>
+          <button class="btn btn-outline btn-sm" onclick="triggerImportJSON()">⬆️ Nhập từ file JSON</button>
+          <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" onchange="handleImportJSON(event)" />
+        </div>
+      </div>
+
+      <div class="toolbar-row">
+        <div class="filter-group">
+          <label for="saved-level-filter" style="font-size:0.9rem; font-weight:600; color:var(--muted);">Lọc theo mức độ:</label>
+          <select id="saved-level-filter" class="filter-select" onchange="renderSavedTestsList()">
+            <option value="all_filter">Tất cả mức độ</option>
+            <option value="basic">Cơ bản</option>
+            <option value="medium">Trung bình</option>
+            <option value="hard">Nâng cao</option>
+            <option value="all">Cả 3 mức</option>
+            <option value="custom">Bài tập đã dán</option>
+            <option value="json_import">Đề dán JSON</option>
+            <option value="wrong_only">Ôn câu sai</option>
+          </select>
+        </div>
+        <button class="btn btn-soft-orange btn-xs" onclick="clearAllData()">🗑️ Xóa toàn bộ dữ liệu</button>
+      </div>
+
+      <div id="saved-tests-list" class="saved-list"></div>
+    </section>
+
+    <!-- 6B. XEM CHI TIẾT BÀI ĐÃ LÀM -->
+    <section id="view-saved-detail" class="view hidden">
+      <div class="section-header">
+        <div>
+          <h2 id="detail-title">Chi tiết bài đã làm</h2>
+          <p id="detail-meta" style="color:var(--muted); font-size:0.9rem; margin-top:4px;"></p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" onclick="showSavedTests()">← Quay lại danh sách</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="toolbar-row">
+          <div class="filter-group">
+            <button id="detail-filter-all" class="btn btn-primary btn-xs" onclick="setDetailFilter('all')">Tất cả câu</button>
+            <button id="detail-filter-wrong" class="btn btn-outline btn-xs" onclick="setDetailFilter('wrong')">Chỉ câu sai</button>
+          </div>
+          <div id="detail-actions" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+        </div>
+        <div id="detail-questions-list" class="wrong-list" style="max-height:none;"></div>
+      </div>
+    </section>
+
+    <!-- 7. LỊCH SỬ & TIẾN BỘ -->
+    <section id="view-history" class="view hidden">
+      <div class="section-header">
+        <h2>📈 Lịch sử &amp; tiến bộ</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" onclick="showSavedTests()">🗂️ Đề đã lưu</button>
+          <button class="btn btn-soft-orange btn-sm" onclick="clearAllData()">🗑️ Xóa toàn bộ dữ liệu</button>
+        </div>
+      </div>
+
+      <div id="history-content"></div>
+    </section>
+
+    <!-- 8. TRANG CÀI ĐẶT NHIỀU GEMINI API KEY -->
+    <section id="view-settings" class="view hidden">
+      <div class="section-header">
+        <h2>⚙️ Cài đặt Gemini AI (Hỗ trợ nhiều API key)</h2>
+        <button class="btn btn-primary btn-sm" onclick="showLevelSelect()">Đi chọn mức làm bài →</button>
+      </div>
+
+      <div class="panel-card">
+        <div class="settings-group">
+          <div class="settings-label-row">
+            <label for="gemini-keys-input">Danh sách Gemini API Key (mỗi dòng một key):</label>
+            <button id="btn-toggle-key" class="btn btn-outline btn-xs" onclick="toggleApiKeyVisibility()">👁️ Hiện key</button>
+          </div>
+          <textarea
+            id="gemini-keys-input"
+            class="form-textarea masked-keys"
+            placeholder="AIzaSy... (Key 1)&#10;AIzaSy... (Key 2)&#10;AIzaSy... (Key 3)"
+            spellcheck="false"
+          ></textarea>
+          <div class="settings-help">
+            Nhập 1 hoặc nhiều key (mỗi dòng 1 key). Khi một key hết quota (429) hoặc lỗi 401/403/mạng, hệ thống sẽ tự động xoay vòng sang key kế tiếp. Tạo key miễn phí tại:
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com/apikey</a>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <label for="gemini-model-input" style="margin-bottom:6px;">Tên model Gemini:</label>
+          <input
+            type="text"
+            id="gemini-model-input"
+            class="form-input"
+            placeholder="gemini-4-hydrogen"
+          />
+          <div class="settings-help">
+            Mặc định: <strong>gemini-4-hydrogen</strong> (bạn có thể đổi sang model Gemini khác nếu muốn).
+          </div>
+        </div>
+
+        <div class="security-note">
+          🔒 <strong>Lưu ý bảo mật:</strong> Các API key chỉ được lưu cục bộ trong trình duyệt của bạn (<code>localStorage</code>) và gửi trực tiếp đến Google Gemini API. <strong>Không chia sẻ file hoặc ảnh chụp màn hình có chứa key</strong> với người khác.
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="saveSettings()">💾 Lưu cài đặt</button>
+          <button id="btn-test-key" class="btn btn-secondary btn-sm" onclick="testAllGeminiKeys()">🧪 Kiểm tra</button>
+          <button class="btn btn-outline btn-sm" onclick="resetAllKeyCooldowns()">🔓 Mở khóa tạm nghỉ</button>
+          <button class="btn btn-soft-orange btn-sm" onclick="clearApiKeysOnly()">🧹 Xóa toàn bộ key</button>
+        </div>
+
+        <div id="settings-status" class="status-banner hidden"></div>
+
+        <!-- Trạng thái chi tiết từng key -->
+        <div id="key-status-list" class="key-status-list"></div>
+      </div>
+    </section>
+  </div>
+
+
+    <!-- 9. PHÒNG THI — TRUNG TÂM VÀO PHÒNG & TẠO PHÒNG (40–60 NGƯỜI) -->
+    <section id="view-exam-hub" class="view hidden">
+      <div class="section-header">
+        <h2>🏫 Phòng thi trực tuyến (40–60 người)</h2>
+        <button class="btn btn-outline btn-sm" onclick="goHome()">← Trang chủ</button>
+      </div>
+
+      <!-- Khung thí sinh vào phòng bằng mã 6 ký tự -->
+      <div class="panel-card">
+        <h3 style="margin-bottom:8px;">🚪 Vào phòng thi bằng mã phòng</h3>
+        <p class="ui-desc" style="color:var(--muted); font-size:0.9rem; margin-bottom:12px;">
+          Nhập mã phòng 6 ký tự do Giáo viên cung cấp. Hệ thống sẽ bật chế độ toàn màn hình và giám sát chống gian lận trong suốt thời gian thi.
+        </p>
+        <div class="fill-input-row">
+          <input type="text" id="join-room-code-input" class="form-input" placeholder="Nhập mã phòng (VD: AB12CD)" maxlength="6" style="text-transform:uppercase; font-family:Consolas,monospace; font-weight:800; letter-spacing:3px;" />
+          <button type="button" class="btn btn-primary" onclick="ExamRoom.joinRoomByCode()">🚀 Vào phòng thi</button>
+        </div>
+        <div id="exam-join-status" class="status-banner hidden"></div>
+      </div>
+
+      <!-- Khung Giáo viên / Quản lý tạo và quản lý phòng thi -->
+      <div id="exam-teacher-section" class="hidden">
+        <div class="panel-card">
+          <h3 style="margin-bottom:12px;">➕ Tạo phòng thi mới (Dành cho Giáo viên / Admin)</h3>
+          <div class="form-grid-2">
+            <div class="form-field">
+              <label for="room-title-input">Tên bài kiểm tra / phòng thi:</label>
+              <input type="text" id="room-title-input" class="form-input" placeholder="VD: Kiểm tra 15 phút - Ngữ pháp cơ bản" maxlength="80" />
+            </div>
+            <div class="form-field">
+              <label for="room-count-select">Số câu hỏi:</label>
+              <select id="room-count-select" class="filter-select" style="width:100%;">
+                <option value="10">10 câu</option>
+                <option value="20" selected>20 câu</option>
+                <option value="30">30 câu</option>
+                <option value="40">40 câu</option>
+                <option value="50">50 câu</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="room-level-select">Mức độ:</label>
+              <select id="room-level-select" class="filter-select" style="width:100%;">
+                <option value="basic">Cơ bản</option>
+                <option value="medium">Trung bình</option>
+                <option value="hard">Nâng cao</option>
+                <option value="all" selected>Cả 3 mức</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="room-duration-input">Thời gian làm bài (phút):</label>
+              <input type="number" id="room-duration-input" class="form-input" value="20" min="5" max="120" />
+            </div>
+            <div class="form-field">
+              <label for="room-max-students-input">Sĩ số tối đa (tối đa 60 người):</label>
+              <input type="number" id="room-max-students-input" class="form-input" value="60" min="5" max="60" />
+            </div>
+            <div class="form-field">
+              <label for="room-max-violations-select">Quy chế chống gian lận:</label>
+              <select id="room-max-violations-select" class="filter-select" style="width:100%;">
+                <option value="3" selected>Tự động thu bài sau 3 lần vi phạm</option>
+                <option value="5">Tự động thu bài sau 5 lần vi phạm</option>
+                <option value="0">Chỉ ghi nhận vi phạm (không tự thu bài)</option>
+              </select>
+            </div>
+          </div>
+          <button id="btn-create-exam-room" type="button" class="btn btn-primary" onclick="ExamRoom.createExamRoom()">🏫 Tạo phòng thi &amp; Lấy mã</button>
+        </div>
+
+        <div class="panel-card">
+          <div class="step-head">
+            <h3>📋 Danh sách phòng thi đã tạo</h3>
+            <button type="button" class="btn btn-outline btn-xs" onclick="ExamRoom.loadTeacherRoomsList()">🔄 Làm mới</button>
+          </div>
+          <div id="teacher-rooms-list" class="saved-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9B. MÀN HÌNH GIÁO VIÊN GIÁM SÁT PHÒNG THI LIVE -->
+    <section id="view-exam-monitor" class="view hidden">
+      <div class="section-header">
+        <div>
+          <h2 id="monitor-room-title">Giám sát phòng thi</h2>
+          <p id="monitor-room-meta" style="color:var(--muted); font-size:0.88rem; margin-top:4px;"></p>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="ExamRoom.stopTeacherMonitorListeners(); ExamRoom.showExamHub()">← Danh sách phòng</button>
+      </div>
+
+      <div class="panel-card" style="text-align:center;">
+        <div style="margin-bottom:8px;"><span id="monitor-room-status" class="exam-status-badge exam-status-open">🟢 Đang mở</span></div>
+        <div id="monitor-room-code" class="exam-room-code-big">------</div>
+        <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:14px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="ExamRoom.copyRoomCode()">📋 Chép mã phòng</button>
+          <button id="btn-toggle-room-status" type="button" class="btn btn-soft-orange btn-sm" onclick="ExamRoom.toggleRoomStatus()">🔒 Đóng phòng &amp; thu bài</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="ExamRoom.exportMonitorCSV()">⬇️ Xuất bảng điểm CSV</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <h3 style="margin-bottom:12px;">👥 Thí sinh trong phòng (<span id="monitor-participant-count">0</span>) — Cập nhật trực tiếp</h3>
+        <div class="table-scroll">
+          <table class="stats-table" style="margin:0;">
+            <thead>
+              <tr>
+                <th>Thí sinh / ID</th>
+                <th>Trạng thái</th>
+                <th>Điểm</th>
+                <th>Vi phạm</th>
+                <th>Lỗi gần nhất</th>
+                <th>Giờ nộp</th>
+              </tr>
+            </thead>
+            <tbody id="monitor-participants-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9C. MÀN HÌNH THÍ SINH LÀM BÀI THI (CHỐNG GIAN LẬN + KHÔNG DỊCH) -->
+    <section id="view-exam-take" class="view hidden notranslate" translate="no">
+      <div class="anticheat-bar">
+        <span id="exam-take-title">Phòng thi</span>
+        <span id="exam-violation-pill" class="anticheat-violation-pill">🛡️ Vi phạm: 0/3</span>
+        <span id="exam-timer-display" class="anticheat-timer">20:00</span>
+      </div>
+
+      <div class="quiz-box">
+        <div id="exam-q-nav" class="exam-q-nav-grid"></div>
+        <div class="quiz-top-row">
+          <div>
+            <strong id="exam-q-counter">Câu 1 / 20</strong>
+            <span id="exam-q-type" class="q-type-pill">🔘 Trắc nghiệm</span>
+          </div>
+          <button type="button" class="btn btn-soft-orange btn-xs" onclick="ExamRoom.confirmSubmitExam()">📩 Nộp bài sớm</button>
+        </div>
+
+        <div id="exam-q-text" class="question-text" style="margin:12px 0 16px;"></div>
+        <div id="exam-answer-container" style="margin-bottom:18px;"></div>
+
+        <div class="quiz-footer">
+          <button id="btn-exam-prev" type="button" class="btn btn-outline btn-sm" onclick="ExamRoom.prevExamQ()">← Câu trước</button>
+          <button id="btn-exam-next" type="button" class="btn btn-primary btn-sm" onclick="ExamRoom.nextExamQ()">Câu sau →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9D. KẾT QUẢ SAU KHI NỘP BÀI PHÒNG THI -->
+    <section id="view-exam-done" class="view hidden">
+      <div class="panel-card" style="text-align:center; max-width:560px; margin:20px auto;">
+        <h2 style="margin-bottom:10px;">🏁 Hoàn thành bài thi!</h2>
+        <div style="font-size:2.2rem; font-weight:800; color:var(--primary); margin:12px 0;" id="exam-done-score">0/0</div>
+        <p id="exam-done-note" style="color:var(--muted); margin-bottom:20px;"></p>
+        <button type="button" class="btn btn-primary" onclick="goHome()">🏠 Về trang chủ</button>
+      </div>
+    </section>
+
+    <!-- 10. QUẢN LÝ (MANAGER/GIÁO VIÊN): DUYỆT ĐỀ NGƯỜI DÙNG GỬI LÊN -->
+    <section id="view-manager" class="view hidden">
+      <div class="section-header">
+        <h2>📋 Duyệt đề đóng góp (Quản lý / Giáo viên)</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="RolePanels.loadPendingSubmissions()">🔄 Làm mới</button>
+          <button class="btn btn-outline btn-sm" onclick="ExamRoom.showExamHub()">🏫 Phòng thi</button>
+        </div>
+      </div>
+      <div id="manager-pending-list"></div>
+    </section>
+
+    <!-- 11. QUẢN TRỊ HỆ THỐNG (ADMIN): PHÂN QUYỀN THEO ID, GIỚI HẠN FREE & DỌN TK QUÁ HẠN -->
+    <section id="view-admin" class="view hidden">
+      <div class="section-header">
+        <h2>🛡️ Quản trị hệ thống (Admin)</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-soft-orange btn-sm" onclick="RolePanels.cleanupInactiveUsers(false)">🧹 Dọn TK quá hạn</button>
+          <button class="btn btn-secondary btn-sm" onclick="RolePanels.loadAdminDashboard()">🔄 Làm mới</button>
+        </div>
+      </div>
+
+      <div class="bank-stats-summary-grid">
+        <div class="bank-stat-tile"><strong id="admin-stat-users">0/900</strong><span>Tổng tài khoản (Free Cap)</span></div>
+        <div class="bank-stat-tile"><strong id="admin-stat-daily">0/250</strong><span>Người dùng hôm nay</span></div>
+        <div class="bank-stat-tile"><strong id="admin-stat-expired">0</strong><span>TK quá hạn chờ dọn</span></div>
+        <div class="bank-stat-tile"><strong id="admin-stat-bank">0</strong><span>Câu hỏi Ngân hàng</span></div>
+      </div>
+
+      <!-- Phân quyền trực tiếp dựa theo Account ID / UID -->
+      <div class="panel-card">
+        <h3>🔑 Phân quyền nhanh theo ID tài khoản</h3>
+        <p style="color:var(--muted); font-size:0.86rem; margin-top:4px;">
+          Mỗi tài khoản có một mã ID riêng (<code>EGB-XXXXXX</code> hoặc Firebase UID). Nhập ID để nâng/hạ quyền tức thì:
+        </p>
+        <div class="id-assign-row">
+          <input type="text" id="admin-assign-id-input" class="form-input" placeholder="Nhập Account ID (VD: EGB-7A9C2F) hoặc UID..." />
+          <select id="admin-assign-role-select" class="filter-select">
+            <option value="user">Người dùng (User)</option>
+            <option value="manager">Quản lý / Giáo viên (Manager)</option>
+            <option value="admin">Quản trị viên (Admin)</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" onclick="RolePanels.assignRoleByIdInput()">✅ Áp dụng quyền</button>
+        </div>
+      </div>
+
+      <!-- Cấu hình giới hạn gói miễn phí Spark -->
+      <div class="panel-card">
+        <h3 style="margin-bottom:12px;">⚙️ Cấu hình giới hạn gói Free (Firebase Spark 0đ)</h3>
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="cfg-max-users">Giới hạn tổng số tài khoản (hết chỗ chặn đăng ký):</label>
+            <input type="number" id="cfg-max-users" class="form-input" value="900" min="10" max="5000" />
+          </div>
+          <div class="form-field">
+            <label for="cfg-max-daily">Giới hạn người dùng khác nhau / ngày:</label>
+            <input type="number" id="cfg-max-daily" class="form-input" value="250" min="10" max="1000" />
+          </div>
+          <div class="form-field">
+            <label for="cfg-inactive-days">Tự động xóa tài khoản 'user' nếu ngưng hoạt động quá (ngày):</label>
+            <input type="number" id="cfg-inactive-days" class="form-input" value="3" min="1" max="365" />
+          </div>
+          <div class="form-field" style="display:flex; align-items:center; padding-top:20px;">
+            <label class="save-bank-check" style="margin:0;">
+              <input type="checkbox" id="cfg-allow-reg" checked />
+              <span>Cho phép đăng ký tài khoản mới</span>
+            </label>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="RolePanels.saveSystemQuotaConfig()">💾 Lưu cấu hình giới hạn</button>
+      </div>
+
+      <!-- Danh sách toàn bộ tài khoản & ID -->
+      <div class="panel-card">
+        <div class="step-head">
+          <h3>👥 Danh sách tài khoản (phân quyền &amp; mở khóa máy)</h3>
+          <input type="text" id="admin-user-search" class="form-input" style="max-width:280px; padding:7px 12px;" placeholder="🔍 Tìm theo ID, UID, tên, email..." oninput="RolePanels.renderAdminUsersTable()" />
+        </div>
+        <div class="table-scroll">
+          <table class="stats-table" style="margin:0;">
+            <thead>
+              <tr>
+                <th>Account ID / UID</th>
+                <th>Họ tên &amp; Email</th>
+                <th>Quyền</th>
+                <th>Hoạt động cuối</th>
+                <th>Thiết bị</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- MODAL THỐNG KÊ NGÂN HÀNG ĐỀ THEO CHỦ ĐỀ -->
+  <div id="bank-stats-modal" class="modal-backdrop hidden" onclick="handleBankStatsBackdropClick(event)">
+    <div class="modal-card" style="max-width:820px;">
+      <div class="modal-header">
+        <h3>📚 Thống kê Ngân hàng đề theo chủ đề</h3>
+        <button class="btn btn-outline btn-xs" onclick="closeBankStatsModal()">✕ Đóng</button>
+      </div>
+
+      <div id="bank-stats-summary" class="bank-stats-summary-grid"></div>
+      <div id="bank-stats-type-row" class="bank-type-summary-row"></div>
+
+      <div class="bank-stats-toolbar">
+        <input
+          type="text"
+          id="bank-stats-search"
+          class="form-input"
+          placeholder="🔍 Tìm nhanh chủ đề..."
+          oninput="renderBankStatsTable()"
+        />
+        <select id="bank-stats-type-filter" class="filter-select" onchange="renderBankStatsTable()" aria-label="Lọc theo kiểu bài">
+          <option value="all">Tất cả kiểu bài</option>
+          <option value="mcq">🔘 Trắc nghiệm</option>
+          <option value="fill">✍️ Điền từ</option>
+          <option value="order">🧩 Sắp xếp câu</option>
+          <option value="rewrite">🔁 Viết lại câu</option>
+        </select>
+      </div>
+
+      <div class="table-scroll">
+        <table class="stats-table" style="margin:0;">
+          <thead>
+            <tr>
+              <th>Chủ đề</th>
+              <th>Tổng</th>
+              <th>Cơ bản</th>
+              <th>Trung bình</th>
+              <th>Nâng cao</th>
+              <th>Phân bố kiểu bài</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="bank-stats-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- HỘP THOẠI XÁC NHẬN TÙY CHỈNH (ĐỒNG BỘ SÁNG / TỐI) -->
+  <div id="app-confirm-modal" class="modal-backdrop hidden" onclick="handleConfirmBackdropClick(event)">
+    <div class="confirm-modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+      <div id="confirm-modal-title" class="confirm-modal-title">Xác nhận</div>
+      <div id="confirm-modal-msg" class="confirm-modal-msg"></div>
+      <div class="confirm-modal-actions">
+        <button id="confirm-modal-cancel" class="btn btn-outline btn-sm" onclick="resolveConfirmModal(false)">Hủy</button>
+        <button id="confirm-modal-ok" class="btn btn-primary btn-sm" onclick="resolveConfirmModal(true)">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  
+  </div>
+
+  <!-- MODAL NGƯỜI DÙNG GỬI ĐỀ CHỜ DUYỆT -->
+  <div id="submit-pending-modal" class="modal-backdrop hidden" onclick="if(event.target.id==='submit-pending-modal') RolePanels.closeSubmitForApprovalModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>📤 Gửi đề lên hàng chờ duyệt</h3>
+        <button class="btn btn-outline btn-xs" onclick="RolePanels.closeSubmitForApprovalModal()">✕ Đóng</button>
+      </div>
+      <div class="form-field">
+        <label for="submit-pending-title">Tên gói đề đóng góp *</label>
+        <input type="text" id="submit-pending-title" class="form-input" placeholder="VD: 15 câu luyện Quá khứ đơn & Sắp xếp câu" maxlength="80" />
+      </div>
+      <div class="form-field">
+        <label for="submit-pending-json">Dán mảng JSON câu hỏi (tối đa 50 câu, đủ 4 kiểu mcq/fill/order/rewrite) *</label>
+        <textarea id="submit-pending-json" class="form-textarea" style="min-height:170px;" placeholder='[{"type":"mcq","topic":"to_be","level":"basic","q":"...","options":[...],"ans":0,"hint":"...","exp":"..."}]' spellcheck="false"></textarea>
+      </div>
+      <div id="submit-pending-status" class="status-banner hidden"></div>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px;">
+        <button class="btn btn-outline btn-sm" onclick="RolePanels.closeSubmitForApprovalModal()">Hủy</button>
+        <button class="btn btn-primary btn-sm" onclick="RolePanels.submitQuestionsForApproval()">🚀 Gửi chờ duyệt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LỚP CẢNH BÁO VI PHẠM CHỐNG GIAN LẬN -->
+  <div id="anticheat-warning-overlay" class="anticheat-warning-overlay hidden">
+    <div class="anticheat-warning-card">
+      <h3>⚠️ CẢNH BÁO VI PHẠM QUY CHẾ THI</h3>
+      <p id="anticheat-warning-msg" style="margin-bottom:10px; font-size:0.98rem;"></p>
+      <p id="anticheat-warning-count" style="color:#fcd34d; font-weight:700; margin-bottom:20px;"></p>
+      <button type="button" class="btn btn-primary" onclick="AntiCheat.dismissWarningAndResume()">🔒 Quay lại Toàn màn hình &amp; Tiếp tục thi</button>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/default-data.js"></script>
+  <script src="js/app-core.js"></script>
+  <script type="module" src="js/firebase-client.js"></script>
+  <script src="js/auth-guard.js"></script>
+  <script src="js/anti-cheat.js"></script>
+  <script src="js/exam-room.js"></script>
+  <script src="js/role-panels.js"></script>
+</body>
+</html>

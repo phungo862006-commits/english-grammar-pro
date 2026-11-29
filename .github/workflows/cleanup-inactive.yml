@@ -1,0 +1,20 @@
+name: Cleanup Inactive Users (> 3 days)
+
+on:
+  schedule:
+    - cron: '0 17 * * *' # 00:00 giờ Việt Nam (UTC+7) mỗi ngày
+  workflow_dispatch:
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install firebase-admin
+      - name: Run inactive user cleanup
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/cleanup-inactive.mjs

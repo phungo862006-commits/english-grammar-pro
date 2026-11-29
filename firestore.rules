@@ -1,0 +1,109 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function myUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function myRole() {
+      return isSignedIn() && myUserDoc().exists() ? myUserDoc().data.role : 'user';
+    }
+
+    function isAdmin() {
+      return myRole() == 'admin';
+    }
+
+    function isManager() {
+      return myRole() == 'manager' || isAdmin();
+    }
+
+    // 1. Cấu hình hệ thống & Bộ đếm Free-Tier (900 TK / 250 người/ngày)
+    match /system/config {
+      allow read: if true;
+      allow create, update: if isAdmin() || (
+        isSignedIn() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentUsers']) &&
+        request.resource.data.currentUsers <= resource.data.maxUsers
+      );
+      allow delete: if false;
+    }
+
+    match /system/{dailyDoc} {
+      allow read: if true;
+      allow create, update: if isAdmin() || (
+        isSignedIn() && dailyDoc.matches('daily_.*') &&
+        request.resource.data.count <= get(/databases/$(database)/documents/system/config).data.maxDailyUsers
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Gói nội dung cache theo phiên bản (tiết kiệm lượt đọc Spark)
+    match /system/contentMeta {
+      allow read: if isSignedIn();
+      allow write: if isManager();
+    }
+    match /system/contentBundle {
+      allow read: if isSignedIn();
+      allow write: if isManager();
+    }
+
+    // 2. Hồ sơ tài khoản — Khóa phân quyền theo UID (User không thể tự đổi role!)
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Tạo hồ sơ mới: chỉ được tạo với role == 'user' (trừ khi chưa có config hoặc là Admin)
+      allow create: if isSignedIn() && request.auth.uid == uid && (
+        request.resource.data.role == 'user' || isAdmin()
+      );
+
+      // Tự cập nhật phiên đăng nhập / ngày hoạt động: CẤM tự thay đổi trường 'role' hoặc 'disabled'
+      allow update: if isAdmin() || (
+        isSignedIn() && request.auth.uid == uid &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.disabled == resource.data.disabled
+      );
+
+      // Cho phép tự xóa khi hết hạn > 3 ngày hoặc Admin xóa
+      allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+
+      match /attempts/{attemptId} {
+        allow read, create: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+        allow delete: if isAdmin();
+      }
+    }
+
+    // 3. Khóa thiết bị (1 máy = 1 tài khoản)
+    match /deviceLocks/{deviceId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // 4. Đề người dùng gửi chờ duyệt
+    match /pendingSubmissions/{subId} {
+      allow create: if isSignedIn() &&
+        request.resource.data.authorUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.count <= 50;
+      allow read: if isManager() || (isSignedIn() && resource.data.authorUid == request.auth.uid);
+      allow update, delete: if isManager();
+    }
+
+    // 5. Phòng thi 40–60 người
+    match /examRooms/{roomCode} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isManager();
+
+      match /participants/{uid} {
+        allow read: if isManager() || (isSignedIn() && request.auth.uid == uid);
+        allow create, update: if isSignedIn() && request.auth.uid == uid;
+        allow delete: if isManager();
+      }
+    }
+  }
+}
