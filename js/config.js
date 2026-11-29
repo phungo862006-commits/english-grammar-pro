@@ -18,13 +18,13 @@ window.APP_CONFIG = {
   // 2. Phân quyền Admin gốc dựa theo ID tài khoản (Firebase UID)
   // Sau khi đăng nhập lần đầu, bấm vào mã ID trên góc phải để copy UID và dán vào đây.
   ADMIN_UIDS: [
-    // "Dán_Firebase_UID_của_Admin_vào_đây"
+    "k3ibRUfVYMPVzTCYat6O6rw4vU43"
   ],
 
   // (Tùy chọn khởi tạo lần đầu) Email này sẽ tự nhận quyền Admin ở lần đăng nhập đầu tiên
   // để bạn vào lấy UID rồi khóa cứng bằng ADMIN_UIDS + firestore.rules.
   BOOTSTRAP_ADMIN_EMAILS: [
-    "nphu63902@gmail.com"
+    
   ],
 
   // 3. Giới hạn mặc định giữ hệ thống luôn trong gói miễn phí Firebase Spark (0đ)

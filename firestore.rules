@@ -6,26 +6,29 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function myUserDoc() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    function isBootstrapAdmin() {
+      return isSignedIn() && request.auth.token.email == 'nphu63902@gmail.com';
     }
 
     function myRole() {
-      return isSignedIn() && myUserDoc().exists() ? myUserDoc().data.role : 'user';
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : 'user';
     }
 
     function isAdmin() {
-      return myRole() == 'admin';
+      return isBootstrapAdmin() || myRole() == 'admin';
     }
 
     function isManager() {
-      return myRole() == 'manager' || isAdmin();
+      return isAdmin() || myRole() == 'manager';
     }
 
     // 1. Cấu hình hệ thống & Bộ đếm Free-Tier (900 TK / 250 người/ngày)
     match /system/config {
       allow read: if true;
-      allow create, update: if isAdmin() || (
+      allow create: if isAdmin() || isSignedIn();
+      allow update: if isAdmin() || (
         isSignedIn() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentUsers']) &&
         request.resource.data.currentUsers <= resource.data.maxUsers
@@ -34,15 +37,17 @@ service cloud.firestore {
     }
 
     match /system/{dailyDoc} {
-      allow read: if true;
+      allow read: if dailyDoc.matches('daily_.*') || isSignedIn();
       allow create, update: if isAdmin() || (
-        isSignedIn() && dailyDoc.matches('daily_.*') &&
-        request.resource.data.count <= get(/databases/$(database)/documents/system/config).data.maxDailyUsers
+        isSignedIn() && dailyDoc.matches('daily_.*') && (
+          !exists(/databases/$(database)/documents/system/config) ||
+          request.resource.data.count <= get(/databases/$(database)/documents/system/config).data.maxDailyUsers
+        )
       );
       allow delete: if isAdmin();
     }
 
-    // Gói nội dung cache theo phiên bản (tiết kiệm lượt đọc Spark)
+    // Gói nội dung cache theo phiên bản
     match /system/contentMeta {
       allow read: if isSignedIn();
       allow write: if isManager();
@@ -52,23 +57,20 @@ service cloud.firestore {
       allow write: if isManager();
     }
 
-    // 2. Hồ sơ tài khoản — Khóa phân quyền theo UID (User không thể tự đổi role!)
+    // 2. Hồ sơ tài khoản — Khóa phân quyền theo UID
     match /users/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
 
-      // Tạo hồ sơ mới: chỉ được tạo với role == 'user' (trừ khi chưa có config hoặc là Admin)
       allow create: if isSignedIn() && request.auth.uid == uid && (
         request.resource.data.role == 'user' || isAdmin()
       );
 
-      // Tự cập nhật phiên đăng nhập / ngày hoạt động: CẤM tự thay đổi trường 'role' hoặc 'disabled'
       allow update: if isAdmin() || (
         isSignedIn() && request.auth.uid == uid &&
         request.resource.data.role == resource.data.role &&
         request.resource.data.disabled == resource.data.disabled
       );
 
-      // Cho phép tự xóa khi hết hạn > 3 ngày hoặc Admin xóa
       allow delete: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
 
       match /attempts/{attemptId} {
