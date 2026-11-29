@@ -10,6 +10,7 @@ window.ExamRoom = (() => {
   let monitorParticipantsUnsub = null;
   let studentRoomUnsub = null;
   let waitRoomUnsub = null;
+  let studentPartUnsub = null;
 
   let currentMonitorCode = null;
   let currentMonitorParticipants = [];
@@ -66,6 +67,12 @@ window.ExamRoom = (() => {
     document.getElementById("room-level-wrap")?.classList.toggle("hidden", isSet);
   }
 
+  function onAntiCheatToggle() {
+    const enabled = Boolean(document.getElementById("room-anticheat-toggle")?.checked);
+    const violSel = document.getElementById("room-max-violations-select");
+    if (violSel) violSel.disabled = !enabled;
+  }
+
   async function loadExamSetsDropdown() {
     const sel = document.getElementById("room-examset-select");
     if (!sel || !window.FB?.db) return;
@@ -97,7 +104,12 @@ window.ExamRoom = (() => {
     const level = document.getElementById("room-level-select")?.value || "all";
     const durationMin = Math.max(5, Math.min(120, Number(document.getElementById("room-duration-input")?.value || 20)));
     const maxStudents = Math.max(5, Math.min(60, Number(document.getElementById("room-max-students-input")?.value || 60)));
-    const maxViolations = Number(document.getElementById("room-max-violations-select")?.value ?? 3);
+    const antiCheatEnabled = document.getElementById("room-anticheat-toggle")
+      ? Boolean(document.getElementById("room-anticheat-toggle").checked)
+      : true;
+    const maxViolations = antiCheatEnabled
+      ? Number(document.getElementById("room-max-violations-select")?.value ?? 3)
+      : 0;
 
     let builtQs = [];
     let customTypes = [];
@@ -142,6 +154,7 @@ window.ExamRoom = (() => {
         questionCount: builtQs.length,
         durationMin,
         maxStudents,
+        antiCheatEnabled,
         maxViolations,
         status: "waiting", // waiting -> open -> closed
         hostUid: profile.uid,
@@ -199,7 +212,7 @@ window.ExamRoom = (() => {
                   <span>📝 ${r.questionCount} câu</span>
                   <span>⏱️ ${r.durationMin} phút</span>
                   <span>👥 Tối đa ${r.maxStudents} người</span>
-                  <span>🛡️ ${r.maxViolations > 0 ? "Thu bài sau " + r.maxViolations + " lỗi" : "Chỉ ghi nhận"}</span>
+                  <span>${r.antiCheatEnabled === false ? "🟢 Tắt chống gian lận" : (r.maxViolations > 0 ? "🛡️ Thu bài sau " + r.maxViolations + " lỗi" : "🛡️ Chỉ ghi nhận lỗi")}</span>
                 </div>
               </div>
               <div class="saved-actions">
@@ -273,8 +286,11 @@ window.ExamRoom = (() => {
         }
       }
 
+      const acText = r.antiCheatEnabled === false
+        ? "Đang TẮT"
+        : (r.maxViolations > 0 ? "BẬT (tự thu bài sau " + r.maxViolations + " lỗi)" : "BẬT (chỉ ghi nhận)");
       document.getElementById("monitor-room-meta").textContent =
-        `${r.questionCount} câu • ${r.durationMin} phút • Tối đa ${r.maxStudents} thí sinh • Chống gian lận: ${r.maxViolations > 0 ? "Tự thu bài sau " + r.maxViolations + " lỗi" : "Chỉ ghi nhận"}`;
+        `${r.questionCount} câu • ${r.durationMin} phút • Tối đa ${r.maxStudents} thí sinh • Chống gian lận: ${acText}`;
     });
 
     monitorParticipantsUnsub = onSnapshot(collection(db, "examRooms", code, "participants"), snap => {
@@ -294,19 +310,24 @@ window.ExamRoom = (() => {
     if (!tbody) return;
 
     if (list.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:16px;">Chưa có thí sinh nào vào phòng chờ. Hãy gửi mã 6 ký tự cho học viên!</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--muted); padding:16px;">Chưa có thí sinh nào vào phòng chờ. Hãy gửi mã 6 ký tự cho học viên!</td></tr>`;
       return;
     }
 
     tbody.innerHTML = list.map(p => {
       let stLabel = "✍️ Đang làm bài";
       if (p.status === "waiting") stLabel = "⏳ Trong phòng chờ";
+      else if (p.status === "kicked") stLabel = "🚫 Đã bị đuổi";
       else if (p.status === "submitted") stLabel = p.autoSubmitted ? "⚠️ Thu bài tự động" : "✅ Đã nộp bài";
 
       const vCount = Number(p.violationsCount || 0);
       const lastV = Array.isArray(p.violations) && p.violations.length > 0
         ? p.violations[p.violations.length - 1].detail
         : "";
+      const safeName = String(p.displayName || "Thí sinh").replace(/'/g, "");
+      const kickBtn = p.status !== "kicked"
+        ? `<button type="button" class="btn btn-soft-orange btn-xs" onclick="ExamRoom.kickParticipant('${p.uid}', '${window.escapeHtml(safeName)}')">🚫 Đuổi</button>`
+        : `<span style="font-size:0.78rem; color:var(--muted);">Đã chặn</span>`;
       return `
         <tr>
           <td>
@@ -318,6 +339,7 @@ window.ExamRoom = (() => {
           <td style="color:${vCount > 0 ? "var(--wrong)" : "var(--success)"}; font-weight:700;">${vCount} lỗi</td>
           <td style="font-size:0.82rem; color:var(--muted);">${window.escapeHtml(lastV || "Không có")}</td>
           <td style="font-size:0.82rem;">${p.submittedAt ? window.formatDateTime(p.submittedAt) : "—"}</td>
+          <td>${kickBtn}</td>
         </tr>
       `;
     }).join("");
@@ -358,6 +380,30 @@ window.ExamRoom = (() => {
       window.showToast(msg, "info");
     } catch (err) {
       window.FB.handleFirebaseQuotaError(err);
+    }
+  }
+
+  async function kickParticipant(uid, displayName) {
+    if (!currentMonitorCode || !uid) return;
+    if (!window.PlatformAuth.canManageContent()) return;
+    const ok = await window.openConfirmModal({
+      title: "🚫 Đuổi thí sinh khỏi phòng thi?",
+      message: `Đuổi "${displayName}" khỏi phòng ${currentMonitorCode}? Thí sinh này sẽ bị thoát ngay lập tức và CHẶN không thể dùng mã vào lại phòng này nữa.`,
+      confirmText: "Đuổi & Chặn",
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      await window.FB.updateDoc(window.FB.doc(window.FB.db, "examRooms", currentMonitorCode, "participants", uid), {
+        status: "kicked",
+        kickedAt: new Date().toISOString(),
+        kickedBy: window.PlatformAuth.getCurrentUser()?.uid || ""
+      });
+      window.showToast(`🚫 Đã đuổi và chặn "${displayName}" khỏi phòng ${currentMonitorCode}.`, "info");
+    } catch (err) {
+      if (!window.FB.handleFirebaseQuotaError(err)) {
+        window.showToast("❌ Không thể đuổi thí sinh: " + (err.message || err), "warn");
+      }
     }
   }
 
@@ -414,9 +460,31 @@ window.ExamRoom = (() => {
   }
 
   // --- PHẦN THÍ SINH VÀO PHÒNG CHỜ & LÀM BÀI THI CÓ CHỐNG GIAN LẬN ---
+  function stopStudentPartListener() {
+    if (studentPartUnsub) { studentPartUnsub(); studentPartUnsub = null; }
+  }
+
   function stopWaitListener() {
     if (waitRoomUnsub) { waitRoomUnsub(); waitRoomUnsub = null; }
+    stopStudentPartListener();
     waitingExamCode = null;
+  }
+
+  function startKickWatcher(code) {
+    stopStudentPartListener();
+    const uid = window.PlatformAuth.getCurrentUser()?.uid;
+    if (!uid || !window.FB?.db) return;
+    studentPartUnsub = window.FB.onSnapshot(
+      window.FB.doc(window.FB.db, "examRooms", code, "participants", uid),
+      snap => {
+        if (!snap.exists()) return;
+        if (snap.data().status === "kicked") {
+          forceAbortExam();
+          window.showToast("🚫 Bạn đã bị Giáo viên / Admin mời ra khỏi phòng thi này!", "warn", 6500);
+          showExamHub();
+        }
+      }
+    );
   }
 
   function leaveWaitingRoom() {
@@ -457,6 +525,11 @@ window.ExamRoom = (() => {
       const myPartRef = doc(db, "examRooms", code, "participants", profile.uid);
       const myPartSnap = await getDoc(myPartRef);
 
+      if (myPartSnap.exists() && myPartSnap.data().status === "kicked") {
+        setStatus("err", "🚫 Bạn đã bị Giáo viên / Admin đuổi khỏi phòng thi này và không thể tham gia lại.");
+        return;
+      }
+
       if (myPartSnap.exists() && myPartSnap.data().status === "submitted") {
         const prev = myPartSnap.data();
         setStatus("info", `✅ Bạn đã nộp bài phòng này rồi! Kết quả: ${prev.score}/${prev.total} (${prev.percent}%).`);
@@ -481,9 +554,12 @@ window.ExamRoom = (() => {
       }
 
       // Trạng thái phòng chờ (waiting)
+      const acRuleNote = room.antiCheatEnabled === false
+        ? "• Chống gian lận: Đang TẮT (phòng luyện tập)."
+        : "• Quy chế chống gian lận: Toàn màn hình; không chuyển tab, không mở thanh bên/chia đôi màn hình, không copy/paste, không bật dịch tự động.";
       const ok = await window.openConfirmModal({
         title: `⏳ Vào phòng chờ: ${room.title}`,
-        message: `• Mã phòng: ${code}\n• Số câu: ${room.questionCount} câu • Thời gian: ${room.durationMin} phút\n• Bạn sẽ đợi trong Phòng chờ cho đến khi Giáo viên bấm "Bắt đầu thi".\n• Quy chế chống gian lận: Toàn màn hình; không chuyển tab, không copy/paste, không bật dịch tự động.`,
+        message: `• Mã phòng: ${code}\n• Số câu: ${room.questionCount} câu • Thời gian: ${room.durationMin} phút\n• Bạn sẽ đợi trong Phòng chờ cho đến khi Giáo viên bấm "Bắt đầu thi".\n${acRuleNote}`,
         confirmText: "Vào phòng chờ"
       });
       if (!ok) return;
@@ -515,10 +591,14 @@ window.ExamRoom = (() => {
 
     document.getElementById("wait-room-title").textContent = room.title || "Phòng chờ thi";
     document.getElementById("wait-room-code").textContent = code;
+    const waitAcLabel = room.antiCheatEnabled === false
+      ? "🟢 Chống gian lận: Tắt"
+      : (room.maxViolations > 0 ? "🛡️ Tự thu bài sau " + room.maxViolations + " lỗi" : "🛡️ Giám sát vi phạm");
     document.getElementById("wait-room-meta").textContent =
-      `📝 ${room.questionCount} câu • ⏱️ ${room.durationMin} phút • 🛡️ ${room.maxViolations > 0 ? "Tự thu bài sau " + room.maxViolations + " lỗi" : "Giám sát vi phạm"}`;
+      `📝 ${room.questionCount} câu • ⏱️ ${room.durationMin} phút • ${waitAcLabel}`;
 
     window.switchView("exam-wait");
+    startKickWatcher(code);
 
     const { db, doc, onSnapshot, updateDoc } = window.FB;
     waitRoomUnsub = onSnapshot(doc(db, "examRooms", code), async snap => {
@@ -559,17 +639,28 @@ window.ExamRoom = (() => {
         if (ct && ct.id) examCustomTypesMap[String(ct.id).toLowerCase()] = ct;
       });
     }
-    examQuestions = (room.questions || []).map(q => window.cloneWithShuffledOptions(q, false, false));
+    // Xáo trộn ngẫu nhiên thứ tự câu hỏi và đáp án cho từng thí sinh
+    const shuffledRaw = typeof window.shuffle === "function"
+      ? window.shuffle(room.questions || [])
+      : [...(room.questions || [])];
+    examQuestions = shuffledRaw.map(q => window.cloneWithShuffledOptions(q, false, false));
     examAnswers = new Array(examQuestions.length).fill(null);
     examIdx = 0;
     examSecondsLeft = Number(room.durationMin || 20) * 60;
 
+    const acEnabled = room.antiCheatEnabled !== false;
     document.getElementById("exam-take-title").textContent = `${room.title} (${code})`;
-    updateViolationPill(0, room.maxViolations);
+    if (acEnabled) {
+      updateViolationPill(0, room.maxViolations);
+    } else {
+      const pillEl = document.getElementById("exam-violation-pill");
+      if (pillEl) pillEl.textContent = "🟢 Chống gian lận: Tắt";
+    }
 
     window.switchView("exam-take");
     renderExamQuestion();
     startExamTimer();
+    startKickWatcher(code);
 
     if (studentRoomUnsub) studentRoomUnsub();
     studentRoomUnsub = window.FB.onSnapshot(window.FB.doc(window.FB.db, "examRooms", code), snap => {
@@ -579,16 +670,20 @@ window.ExamRoom = (() => {
       }
     });
 
-    window.AntiCheat.start({
-      limit: Number(room.maxViolations ?? 3),
-      onViolation: (entry, count, limit) => {
-        updateViolationPill(count, limit);
-        pushViolationToFirestore(count, window.AntiCheat.getViolations());
-      },
-      onAutoSubmit: (allV, reason) => {
-        submitStudentExam(true, reason);
-      }
-    });
+    if (acEnabled) {
+      window.AntiCheat.start({
+        limit: Number(room.maxViolations ?? 3),
+        onViolation: (entry, count, limit) => {
+          updateViolationPill(count, limit);
+          pushViolationToFirestore(count, window.AntiCheat.getViolations());
+        },
+        onAutoSubmit: (allV, reason) => {
+          submitStudentExam(true, reason);
+        }
+      });
+    } else {
+      window.AntiCheat.stop();
+    }
   }
 
   function updateViolationPill(count, limit) {
@@ -793,6 +888,7 @@ window.ExamRoom = (() => {
     saveCurrentInputBeforeMove();
     clearInterval(examTimerInterval);
     if (studentRoomUnsub) { studentRoomUnsub(); studentRoomUnsub = null; }
+    stopStudentPartListener();
 
     const violations = window.AntiCheat.getViolations();
     window.AntiCheat.stop();
@@ -856,6 +952,7 @@ window.ExamRoom = (() => {
   return {
     showExamHub,
     onRoomSourceChange,
+    onAntiCheatToggle,
     loadExamSetsDropdown,
     createExamRoom,
     loadTeacherRoomsList,
@@ -863,6 +960,7 @@ window.ExamRoom = (() => {
     stopTeacherMonitorListeners,
     startExamRoom,
     toggleRoomStatus,
+    kickParticipant,
     deleteRoom,
     exportMonitorCSV,
     copyRoomCode,

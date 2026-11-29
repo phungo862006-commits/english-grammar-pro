@@ -103,7 +103,10 @@ service cloud.firestore {
 
       match /participants/{uid} {
         allow read: if isManager() || (isSignedIn() && request.auth.uid == uid);
-        allow create, update: if isSignedIn() && request.auth.uid == uid;
+        allow create: if isSignedIn() && request.auth.uid == uid;
+        allow update: if isManager() || (
+          isSignedIn() && request.auth.uid == uid && resource.data.status != 'kicked'
+        );
         allow delete: if isManager();
       }
     }

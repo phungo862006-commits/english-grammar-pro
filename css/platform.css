@@ -541,3 +541,168 @@ body.dark .role-manager {
 .admin-alert-row:last-child {
   margin-bottom: 0;
 }
+
+/* =========================================================
+   V3: UI UX PRO MAX DESIGN SYSTEM (GIỮ NGUYÊN BỐ CỤC, NÂNG CẤP THẨM MỸ & CĂN GIỮA)
+   ========================================================= */
+
+/* Căn giữa gọn gàng, chừa khoảng trống 2 bên cho Nhập mã phòng, Tạo phòng, Quản trị */
+.centered-narrow-wrap {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.centered-medium-wrap {
+  max-width: 840px;
+  margin: 0 auto;
+}
+
+/* Thanh Topbar nổi bo tròn kiểu kính mờ (Floating Glass Navbar) */
+.topbar {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 16px;
+  padding: 10px 18px;
+  margin-bottom: 24px;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+}
+
+/* Chế độ tối chuẩn phong cách UI UX Pro Max (Midnight Navy + Dual Blue/Amber Glow) */
+body.dark {
+  --primary: #4f7cff;
+  --primary-hover: #3b6cf5;
+  --primary-light: rgba(79, 124, 255, 0.16);
+  --primary-glow: rgba(79, 124, 255, 0.38);
+  --primary-grad: linear-gradient(135deg, #4f7cff 0%, #3b6cf5 100%);
+  --bg: #070b14;
+  --bg-mesh:
+    radial-gradient(circle at 22% 38%, rgba(59, 130, 246, 0.22) 0%, rgba(59, 130, 246, 0) 48%),
+    radial-gradient(circle at 78% 64%, rgba(234, 88, 12, 0.18) 0%, rgba(234, 88, 12, 0) 46%),
+    linear-gradient(180deg, #070b14 0%, #0b1120 55%, #080c16 100%);
+  --card: rgba(18, 25, 43, 0.72);
+  --card-glass: rgba(18, 25, 43, 0.78);
+  --surface-alt: rgba(255, 255, 255, 0.045);
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --border: rgba(255, 255, 255, 0.11);
+  --shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  background-attachment: fixed;
+}
+
+body.dark .topbar {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* Chữ chuyển sắc Xanh -> Cam cho Logo & Tiêu đề chính */
+.logo,
+.auth-brand h1 {
+  background: linear-gradient(90deg, #4f7cff 0%, #818cf8 55%, #f28c4b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+body.dark .panel-card,
+body.dark .quiz-box,
+body.dark .home-left-panel,
+body.dark .review-left-panel,
+body.dark .quiz-setup-card,
+body.dark .quiz-setup-footer,
+body.dark .auth-card,
+body.dark .saved-item,
+body.dark .pending-card,
+body.dark .modal-card,
+body.dark .confirm-modal-card,
+body.dark .loading-card {
+  background: rgba(17, 24, 39, 0.68);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+body.dark .bank-stat-tile {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+body.dark .bank-stat-tile:hover {
+  border-color: rgba(79, 124, 255, 0.45);
+  transform: translateY(-2px);
+}
+
+body.dark .bank-stat-tile strong {
+  color: #60a5fa;
+}
+
+body.dark .btn-primary {
+  background: linear-gradient(135deg, #4f7cff 0%, #3b6cf5 100%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 6px 20px rgba(79, 124, 255, 0.35);
+}
+
+body.dark .btn-outline {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+}
+
+body.dark .btn-outline:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(96, 165, 250, 0.55);
+  color: #ffffff;
+}
+
+body.dark .btn-secondary {
+  background: rgba(79, 124, 255, 0.16);
+  border: 1px solid rgba(79, 124, 255, 0.32);
+  color: #93c5fd;
+}
+
+body.dark .form-input,
+body.dark .form-textarea,
+body.dark .name-input,
+body.dark .filter-select {
+  background: rgba(9, 14, 26, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: #f8fafc;
+}
+
+body.dark .form-input:focus,
+body.dark .form-textarea:focus,
+body.dark .name-input:focus {
+  border-color: #4f7cff;
+  box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.22);
+}
+
+body.dark .user-account-bar {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+body.dark .option-btn {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1.5px solid rgba(255, 255, 255, 0.11);
+}
+
+body.dark .option-btn:hover:not(:disabled) {
+  background: rgba(79, 124, 255, 0.14);
+  border-color: rgba(79, 124, 255, 0.55);
+}
+
+body.dark .level-card,
+body.dark .count-btn,
+body.dark .source-btn,
+body.dark .topic-check-item {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.11);
+}

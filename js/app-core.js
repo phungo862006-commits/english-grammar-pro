@@ -646,6 +646,7 @@
       }
       return copy;
     }
+    window.shuffle = shuffle;
 
     function pickRandom(arr) {
       return arr[Math.floor(Math.random() * arr.length)];
@@ -2867,16 +2868,14 @@ CHỈ trả về một đối tượng JSON hợp lệ duy nhất (đặt trong 
       });
 
       if (level === "all") {
-        return [
-          ...shuffle([...uniqueByLevel.basic, ...reviewByLevel.basic]),
-          ...shuffle([...uniqueByLevel.medium, ...reviewByLevel.medium]),
-          ...shuffle([...uniqueByLevel.hard, ...reviewByLevel.hard])
-        ];
+        return shuffle([
+          ...uniqueByLevel.basic, ...reviewByLevel.basic,
+          ...uniqueByLevel.medium, ...reviewByLevel.medium,
+          ...uniqueByLevel.hard, ...reviewByLevel.hard
+        ]);
       }
 
-      const firstPart = shuffle(uniqueByLevel[level]);
-      const secondPart = shuffle(reviewByLevel[level]);
-      return [...firstPart, ...secondPart];
+      return shuffle([...uniqueByLevel[level], ...reviewByLevel[level]]);
     }
 
     // --- TÍCH HỢP GEMINI API (NHIỀU KEY, RETRY 1-2s, XOAY VÒNG & COOLDOWN 1 GIỜ) ---
@@ -3422,15 +3421,7 @@ QUY TẮC BẮT BUỘC & ĐA DẠNG ĐỀ:
     }
 
     function finalizeAndLaunchAIDraft(draft, usedFallback) {
-      let finalQuestions = [];
-      if (draft.level === "all") {
-        const b = shuffle(draft.collectedAll.filter(q => q.level === "basic"));
-        const m = shuffle(draft.collectedAll.filter(q => q.level === "medium"));
-        const h = shuffle(draft.collectedAll.filter(q => q.level === "hard"));
-        finalQuestions = [...b, ...m, ...h];
-      } else {
-        finalQuestions = shuffle(draft.collectedAll);
-      }
+      const finalQuestions = shuffle(draft.collectedAll);
 
       let sourceLabel = draft.customSourceLabel;
       if (!sourceLabel) {
@@ -3817,10 +3808,8 @@ ${pastedText}
       currentLevel = "custom";
       const model = getGeminiModel();
       // Nếu dán nhiều hơn 50 câu thì lấy ngẫu nhiên đúng 50 câu
-      const picked = parsedPastedQuestions.length > MAX_QUESTIONS
-        ? shuffle(parsedPastedQuestions).slice(0, MAX_QUESTIONS)
-        : parsedPastedQuestions;
-      const qs = picked.map(q => cloneWithShuffledOptions(q, false, true));
+      const picked = shuffle(parsedPastedQuestions).slice(0, Math.min(parsedPastedQuestions.length, MAX_QUESTIONS));
+      const qs = picked.map(q => cloneWithShuffledOptions(q, false, false));
       initQuizSession(qs, false, `Bài tập đã dán (${model})`, false);
     }
 
@@ -4321,17 +4310,7 @@ QUY TẮC BẮT BUỘC & ĐA DẠNG ĐỀ:
       });
       if (!ok) return;
       currentLevel = "json_import";
-      const hasMultipleLevels = new Set(parsedJsonQuestions.map(q => q.level)).size > 1;
-      let ordered;
-      if (hasMultipleLevels) {
-        const b = shuffle(parsedJsonQuestions.filter(q => q.level === "basic"));
-        const m = shuffle(parsedJsonQuestions.filter(q => q.level === "medium"));
-        const h = shuffle(parsedJsonQuestions.filter(q => q.level === "hard"));
-        ordered = [...b, ...m, ...h];
-      } else {
-        ordered = shuffle(parsedJsonQuestions);
-      }
-      const qs = ordered.map(q => cloneWithShuffledOptions(q, false, false));
+      const qs = shuffle(parsedJsonQuestions).map(q => cloneWithShuffledOptions(q, false, false));
       initQuizSession(qs, false, "Dán JSON (0 tốn API)", false);
     }
 
@@ -5270,7 +5249,7 @@ QUY TẮC BẮT BUỘC & ĐA DẠNG ĐỀ:
       if (!test || !Array.isArray(test.questions)) return;
 
       currentLevel = test.originalLevel || (test.level === "wrong_only" ? "basic" : test.level);
-      const cloned = test.questions.map(q => cloneWithShuffledOptions(q, Boolean(q.isReview), true));
+      const cloned = shuffle(test.questions).map(q => cloneWithShuffledOptions(q, Boolean(q.isReview), false));
       initQuizSession(cloned, Boolean(test.isWrongOnly), test.source || DEFAULT_SOURCE, false);
     }
 
@@ -5767,7 +5746,7 @@ QUY TẮC BẮT BUỘC & ĐA DẠNG ĐỀ:
       renderHomeTopicChips();
       renderLevelBalanceNote();
 
-      const savedTheme = SafeStorage.get(STORAGE_KEYS.THEME, "light");
+      const savedTheme = SafeStorage.get(STORAGE_KEYS.THEME, "dark");
       applyTheme(savedTheme);
 
       const savedHideDesc = Boolean(SafeStorage.get(STORAGE_KEYS.HIDE_DESCRIPTIONS, false));

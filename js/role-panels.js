@@ -477,7 +477,8 @@ CẤU TRÚC JSON TRẢ VỀ:
     const s = cachedExamSets.find(x => x.id === setId);
     if (!s || !Array.isArray(s.questions) || s.questions.length === 0) return;
     const customTypes = Array.isArray(s.customTypes) ? s.customTypes : [];
-    const qs = s.questions.map(q => window.cloneWithShuffledOptions(q, false, false));
+    const shuffled = typeof window.shuffle === "function" ? window.shuffle(s.questions) : [...s.questions];
+    const qs = shuffled.map(q => window.cloneWithShuffledOptions(q, false, false));
     window.initQuizSession(qs, false, `Đề thi: ${s.title}`, false, customTypes);
   }
 

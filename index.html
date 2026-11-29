@@ -950,11 +950,9 @@
         <div id="key-status-list" class="key-status-list"></div>
       </div>
     </section>
-  </div>
-
 
     <!-- 9. PHÒNG THI — NHẬP MÃ PHÒNG & TẠO PHÒNG (CHỈ QUẢN LÝ / ADMIN) -->
-    <section id="view-exam-hub" class="view hidden">
+    <section id="view-exam-hub" class="view hidden centered-narrow-wrap">
       <div class="section-header">
         <h2 id="exam-hub-title">🔑 Nhập mã phòng thi</h2>
         <button class="btn btn-outline btn-sm" onclick="goHome()">← Trang chủ</button>
@@ -1028,6 +1026,12 @@
                 <option value="0">Chỉ ghi nhận vi phạm (không tự thu bài)</option>
               </select>
             </div>
+            <div class="form-field" style="display:flex; align-items:center; padding-top:16px;">
+              <label class="save-bank-check" style="margin:0;">
+                <input type="checkbox" id="room-anticheat-toggle" checked onchange="ExamRoom.onAntiCheatToggle()" />
+                <span>🛡️ Bật kiểm tra chống gian lận</span>
+              </label>
+            </div>
           </div>
           <button id="btn-create-exam-room" type="button" class="btn btn-primary" onclick="ExamRoom.createExamRoom()">🏫 Tạo phòng chờ &amp; Lấy mã</button>
         </div>
@@ -1057,7 +1061,7 @@
     </section>
 
     <!-- 9B. MÀN HÌNH GIÁO VIÊN GIÁM SÁT PHÒNG THI LIVE -->
-    <section id="view-exam-monitor" class="view hidden">
+    <section id="view-exam-monitor" class="view hidden centered-medium-wrap">
       <div class="section-header">
         <div>
           <h2 id="monitor-room-title">Giám sát phòng thi</h2>
@@ -1089,6 +1093,7 @@
                 <th>Vi phạm</th>
                 <th>Lỗi gần nhất</th>
                 <th>Giờ nộp</th>
+                <th>Thao tác</th>
               </tr>
             </thead>
             <tbody id="monitor-participants-tbody"></tbody>
@@ -1136,7 +1141,7 @@
     </section>
 
     <!-- 10. QUẢN LÝ (MANAGER/GIÁO VIÊN): DUYỆT ĐỀ NGƯỜI DÙNG GỬI LÊN -->
-    <section id="view-manager" class="view hidden">
+    <section id="view-manager" class="view hidden centered-medium-wrap">
       <div class="section-header">
         <h2>📋 Duyệt đề đóng góp (Quản lý / Giáo viên)</h2>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -1148,7 +1153,7 @@
     </section>
 
     <!-- 10B. MỤC ĐỀ THI & TÀI LIỆU NGOÀI (GV/ADMIN TẢI JSON + TICK SHARE; USER LÀM ĐỀ ĐƯỢC SHARE) -->
-    <section id="view-exam-sets" class="view hidden">
+    <section id="view-exam-sets" class="view hidden centered-medium-wrap">
       <div class="section-header">
         <h2 id="examsets-view-title">📂 Đề thi &amp; Tài liệu ngoài</h2>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -1188,7 +1193,7 @@
     </section>
 
     <!-- 11. QUẢN TRỊ HỆ THỐNG (ADMIN): GIAO DIỆN THU GỌN + THÔNG BÁO DẠNG BÀI MỚI -->
-    <section id="view-admin" class="view hidden admin-compact">
+    <section id="view-admin" class="view hidden admin-compact centered-medium-wrap">
       <div class="section-header" style="margin-bottom:12px;">
         <h2 style="font-size:1.25rem;">🛡️ Quản trị hệ thống (Admin)</h2>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">

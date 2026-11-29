@@ -14,6 +14,7 @@ window.AntiCheat = (() => {
   let onViolationCb = null;
   let onAutoSubmitCb = null;
   let translateObserver = null;
+  let sidebarCheckInterval = null;
 
   function recordViolation(type, detail) {
     if (!active) return;
@@ -96,13 +97,22 @@ window.AntiCheat = (() => {
     }
   }
 
-  function handleResize() {
+  function checkSidebarOrSplitScreen() {
     if (!active) return;
     const dw = Math.abs(window.innerWidth - initialWidth);
     const dh = Math.abs(window.innerHeight - initialHeight);
-    if (initialWidth > 0 && (dw > 180 || dh > 180) && !document.fullscreenElement) {
-      recordViolation("screen_resize", "Phát hiện thay đổi kích thước cửa sổ bất thường (chia đôi màn hình / thu nhỏ).");
+    const sidebarGap = (window.outerWidth && window.innerWidth) ? (window.outerWidth - window.innerWidth) : 0;
+    if (sidebarGap > 150) {
+      recordViolation("sidebar_detected", "Phát hiện mở thanh bên (Sidebar / Copilot) hoặc thu hẹp cửa sổ trình duyệt.");
+      return;
     }
+    if (initialWidth > 0 && (dw > 120 || dh > 120)) {
+      recordViolation("screen_resize", "Phát hiện thay đổi kích thước màn hình (chia đôi màn hình / cửa sổ nổi / thanh bên).");
+    }
+  }
+
+  function handleResize() {
+    checkSidebarOrSplitScreen();
   }
 
   function handleCopyPaste(e) {
@@ -194,10 +204,14 @@ window.AntiCheat = (() => {
     document.addEventListener("contextmenu", handleContextMenu);
     document.addEventListener("keydown", handleKeyDown);
     startTranslateObserver();
+    clearInterval(sidebarCheckInterval);
+    sidebarCheckInterval = setInterval(checkSidebarOrSplitScreen, 2500);
   }
 
   function stop() {
     active = false;
+    clearInterval(sidebarCheckInterval);
+    sidebarCheckInterval = null;
     document.removeEventListener("visibilitychange", handleVisibilityChange);
     window.removeEventListener("blur", handleWindowBlur);
     document.removeEventListener("fullscreenchange", handleFullscreenChange);
