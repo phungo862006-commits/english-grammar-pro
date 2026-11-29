@@ -45,12 +45,12 @@
 
         <form onsubmit="PlatformAuth.submitEmailAuth(event)">
           <div id="auth-register-name-wrap" class="form-field hidden">
-            <label for="auth-name-input">Tên hiển thị:</label>
+            <label for="auth-name-input">Tên tài khoản:</label>
             <input type="text" id="auth-name-input" class="form-input" placeholder="VD: Nguyễn Minh" maxlength="40" />
           </div>
           <div class="form-field">
-            <label for="auth-email-input">Email:</label>
-            <input type="email" id="auth-email-input" class="form-input" placeholder="ban@example.com" required />
+            <label for="auth-email-input">Gmail / Email:</label>
+            <input type="email" id="auth-email-input" class="form-input" placeholder="tenban@gmail.com" required />
           </div>
           <div class="form-field">
             <label for="auth-password-input">Mật khẩu (tối thiểu 6 ký tự):</label>
@@ -162,8 +162,12 @@
           <!-- Thanh chức năng Online theo 3 cấp phân quyền -->
           <div class="role-nav-strip js-online-only hidden">
             <button class="btn btn-secondary home-sub-btn" onclick="ExamRoom.showExamHub()">
-              <span class="sub-ico">🏫</span>
-              <span>Phòng thi (40–60)</span>
+              <span class="sub-ico" id="home-exam-btn-ico">🔑</span>
+              <span id="home-exam-btn-label">Nhập mã phòng</span>
+            </button>
+            <button class="btn btn-outline home-sub-btn" onclick="RolePanels.showExamSetsView()">
+              <span class="sub-ico">📂</span>
+              <span id="home-examsets-btn-label">Đề thi chia sẻ</span>
             </button>
             <button class="btn btn-outline home-sub-btn" onclick="RolePanels.showSubmitForApprovalModal()">
               <span class="sub-ico">📤</span>
@@ -711,40 +715,42 @@
 
     <!-- 4. LÀM BÀI KIỂM TRA -->
     <section id="view-quiz" class="view hidden">
+      <!-- Thanh hành động nằm NGOÀI khung câu hỏi -->
+      <div class="quiz-outer-bar">
+        <div class="quiz-live-stats">
+          <span class="stat-pill" id="live-correct">✅ 0 đúng</span>
+          <span class="stat-pill" id="live-stars">⭐ 0 sao</span>
+        </div>
+        <div class="quiz-top-actions">
+          <button class="btn btn-secondary btn-xs" onclick="saveProgressAndExit()">💾 Lưu tiến độ &amp; thoát</button>
+          <button class="btn btn-outline btn-xs" onclick="confirmGoHome()">✕ Thoát</button>
+        </div>
+      </div>
+
       <div class="quiz-box">
         <!-- Thông báo thân thiện nếu một phần đề dùng ngân hàng dự phòng -->
         <div id="ai-fallback-banner" class="ai-fallback-banner hidden">
           ℹ️ AI đang bận, một phần đề dùng ngân hàng có sẵn.
         </div>
 
-        <!-- Hàng trên: Tiến độ, nhãn mức độ, nhãn câu ôn lại, Lưu tiến độ & Thoát -->
+        <!-- Hàng trên: Câu số + Nhãn mức độ/kiểu bài ngang hàng với nút Câu tiếp theo -->
         <div class="quiz-top-row">
-          <div>
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
             <strong id="quiz-progress-text">Câu 1 / 50</strong>
-            <span id="quiz-level-badge" class="level-tag tag-basic" style="margin-left:8px;">Cơ bản</span>
+            <span id="quiz-level-badge" class="level-tag tag-basic">Cơ bản</span>
             <span id="quiz-type-badge" class="q-type-pill">🔘 Trắc nghiệm</span>
             <span id="quiz-review-badge" class="tag-review hidden">🔁 Câu ôn lại</span>
           </div>
-          <div class="quiz-top-actions">
-            <button class="btn btn-secondary btn-xs" onclick="saveProgressAndExit()">💾 Lưu tiến độ &amp; thoát</button>
-            <button class="btn btn-outline btn-xs" onclick="confirmGoHome()">✕ Thoát</button>
-          </div>
+          <button id="btn-next" class="btn btn-primary btn-sm hidden" onclick="nextQuestion()">Câu tiếp theo →</button>
         </div>
 
-        <!-- Hàng phụ: Chủ đề & số câu đúng + số sao -->
-        <div class="quiz-meta">
-          <div id="quiz-topic-label" style="font-weight:600; color:var(--primary);"></div>
-          <div class="quiz-live-stats">
-            <span class="stat-pill" id="live-correct">✅ 0 đúng</span>
-            <span class="stat-pill" id="live-stars">⭐ 0 sao</span>
-          </div>
-        </div>
+        <div id="quiz-topic-label" class="hidden"></div>
 
         <div class="progress-wrap">
           <div id="quiz-progress-bar" class="progress-bar"></div>
         </div>
 
-        <!-- Câu hỏi + đáp án (có hiệu ứng trượt khi sang câu mới) -->
+        <!-- Câu hỏi + đáp án -->
         <div id="quiz-question-stage" class="question-stage">
           <div class="question-header">
             <div id="question-text" class="question-text"></div>
@@ -766,7 +772,6 @@
             <button id="btn-hint" class="btn btn-warning btn-sm" onclick="toggleHint()">💡 Gợi ý</button>
             <button id="btn-speak-full" class="btn btn-secondary btn-sm hidden" onclick="speakFullSentence()">🔊 Nghe câu hoàn chỉnh</button>
           </div>
-          <button id="btn-next" class="btn btn-primary hidden" onclick="nextQuestion()">Câu tiếp theo →</button>
         </div>
       </div>
     </section>
@@ -948,22 +953,22 @@
   </div>
 
 
-    <!-- 9. PHÒNG THI — TRUNG TÂM VÀO PHÒNG & TẠO PHÒNG (40–60 NGƯỜI) -->
+    <!-- 9. PHÒNG THI — NHẬP MÃ PHÒNG & TẠO PHÒNG (CHỈ QUẢN LÝ / ADMIN) -->
     <section id="view-exam-hub" class="view hidden">
       <div class="section-header">
-        <h2>🏫 Phòng thi trực tuyến (40–60 người)</h2>
+        <h2 id="exam-hub-title">🔑 Nhập mã phòng thi</h2>
         <button class="btn btn-outline btn-sm" onclick="goHome()">← Trang chủ</button>
       </div>
 
-      <!-- Khung thí sinh vào phòng bằng mã 6 ký tự -->
+      <!-- Khung thí sinh nhập mã phòng 6 ký tự -->
       <div class="panel-card">
-        <h3 style="margin-bottom:8px;">🚪 Vào phòng thi bằng mã phòng</h3>
+        <h3 style="margin-bottom:8px;">🔑 Nhập mã phòng thi</h3>
         <p class="ui-desc" style="color:var(--muted); font-size:0.9rem; margin-bottom:12px;">
-          Nhập mã phòng 6 ký tự do Giáo viên cung cấp. Hệ thống sẽ bật chế độ toàn màn hình và giám sát chống gian lận trong suốt thời gian thi.
+          Nhập mã phòng 6 ký tự do Giáo viên cung cấp để vào <strong>Phòng chờ</strong>. Khi Giáo viên bấm <em>Bắt đầu thi</em>, bài thi sẽ tự mở (không cho vào muộn sau khi đã bắt đầu).
         </p>
         <div class="fill-input-row">
           <input type="text" id="join-room-code-input" class="form-input" placeholder="Nhập mã phòng (VD: AB12CD)" maxlength="6" style="text-transform:uppercase; font-family:Consolas,monospace; font-weight:800; letter-spacing:3px;" />
-          <button type="button" class="btn btn-primary" onclick="ExamRoom.joinRoomByCode()">🚀 Vào phòng thi</button>
+          <button type="button" class="btn btn-primary" onclick="ExamRoom.joinRoomByCode()">🚀 Vào phòng</button>
         </div>
         <div id="exam-join-status" class="status-banner hidden"></div>
       </div>
@@ -971,13 +976,24 @@
       <!-- Khung Giáo viên / Quản lý tạo và quản lý phòng thi -->
       <div id="exam-teacher-section" class="hidden">
         <div class="panel-card">
-          <h3 style="margin-bottom:12px;">➕ Tạo phòng thi mới (Dành cho Giáo viên / Admin)</h3>
+          <h3 style="margin-bottom:12px;">➕ Tạo phòng thi mới (Quản lý / Admin)</h3>
           <div class="form-grid-2">
             <div class="form-field">
               <label for="room-title-input">Tên bài kiểm tra / phòng thi:</label>
               <input type="text" id="room-title-input" class="form-input" placeholder="VD: Kiểm tra 15 phút - Ngữ pháp cơ bản" maxlength="80" />
             </div>
             <div class="form-field">
+              <label for="room-source-select">Nguồn câu hỏi:</label>
+              <select id="room-source-select" class="filter-select" style="width:100%;" onchange="ExamRoom.onRoomSourceChange()">
+                <option value="bank" selected>📚 Lấy tự động từ Ngân hàng câu hỏi</option>
+                <option value="exam_set">📂 Chọn từ mục Đề thi đã tải lên</option>
+              </select>
+            </div>
+            <div id="room-examset-wrap" class="form-field hidden">
+              <label for="room-examset-select">Chọn đề thi đã lưu:</label>
+              <select id="room-examset-select" class="filter-select" style="width:100%;"></select>
+            </div>
+            <div id="room-count-wrap" class="form-field">
               <label for="room-count-select">Số câu hỏi:</label>
               <select id="room-count-select" class="filter-select" style="width:100%;">
                 <option value="10">10 câu</option>
@@ -987,7 +1003,7 @@
                 <option value="50">50 câu</option>
               </select>
             </div>
-            <div class="form-field">
+            <div id="room-level-wrap" class="form-field">
               <label for="room-level-select">Mức độ:</label>
               <select id="room-level-select" class="filter-select" style="width:100%;">
                 <option value="basic">Cơ bản</option>
@@ -1013,7 +1029,7 @@
               </select>
             </div>
           </div>
-          <button id="btn-create-exam-room" type="button" class="btn btn-primary" onclick="ExamRoom.createExamRoom()">🏫 Tạo phòng thi &amp; Lấy mã</button>
+          <button id="btn-create-exam-room" type="button" class="btn btn-primary" onclick="ExamRoom.createExamRoom()">🏫 Tạo phòng chờ &amp; Lấy mã</button>
         </div>
 
         <div class="panel-card">
@@ -1023,6 +1039,20 @@
           </div>
           <div id="teacher-rooms-list" class="saved-list"></div>
         </div>
+      </div>
+    </section>
+
+    <!-- 9A2. MÀN HÌNH PHÒNG CHỜ CỦA THÍ SINH -->
+    <section id="view-exam-wait" class="view hidden">
+      <div class="panel-card wait-room-card">
+        <div class="spinner" style="margin-bottom:14px;"></div>
+        <h2 id="wait-room-title" style="margin-bottom:8px;">Phòng chờ thi</h2>
+        <div id="wait-room-code" class="exam-room-code-big" style="margin:8px 0 12px;">------</div>
+        <p id="wait-room-meta" style="color:var(--muted); font-size:0.9rem; margin-bottom:14px;"></p>
+        <div class="status-banner info" style="margin:0 auto 18px; max-width:460px;">
+          ⏳ Bạn đã vào phòng chờ thành công! Hãy giữ nguyên màn hình này — bài thi sẽ tự động bắt đầu ngay khi Giáo viên bấm <strong>Bắt đầu thi</strong>.
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="ExamRoom.leaveWaitingRoom()">← Rời phòng chờ</button>
       </div>
     </section>
 
@@ -1037,9 +1067,10 @@
       </div>
 
       <div class="panel-card" style="text-align:center;">
-        <div style="margin-bottom:8px;"><span id="monitor-room-status" class="exam-status-badge exam-status-open">🟢 Đang mở</span></div>
+        <div style="margin-bottom:8px;"><span id="monitor-room-status" class="exam-status-badge exam-status-waiting">🟡 Phòng chờ</span></div>
         <div id="monitor-room-code" class="exam-room-code-big">------</div>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:14px;">
+          <button id="btn-start-exam-room" type="button" class="btn btn-success btn-sm" onclick="ExamRoom.startExamRoom()">▶️ Bắt đầu thi</button>
           <button type="button" class="btn btn-secondary btn-sm" onclick="ExamRoom.copyRoomCode()">📋 Chép mã phòng</button>
           <button id="btn-toggle-room-status" type="button" class="btn btn-soft-orange btn-sm" onclick="ExamRoom.toggleRoomStatus()">🔒 Đóng phòng &amp; thu bài</button>
           <button type="button" class="btn btn-primary btn-sm" onclick="ExamRoom.exportMonitorCSV()">⬇️ Xuất bảng điểm CSV</button>
@@ -1116,81 +1147,124 @@
       <div id="manager-pending-list"></div>
     </section>
 
-    <!-- 11. QUẢN TRỊ HỆ THỐNG (ADMIN): PHÂN QUYỀN THEO ID, GIỚI HẠN FREE & DỌN TK QUÁ HẠN -->
-    <section id="view-admin" class="view hidden">
+    <!-- 10B. MỤC ĐỀ THI & TÀI LIỆU NGOÀI (GV/ADMIN TẢI JSON + TICK SHARE; USER LÀM ĐỀ ĐƯỢC SHARE) -->
+    <section id="view-exam-sets" class="view hidden">
       <div class="section-header">
-        <h2>🛡️ Quản trị hệ thống (Admin)</h2>
+        <h2 id="examsets-view-title">📂 Đề thi &amp; Tài liệu ngoài</h2>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-soft-orange btn-sm" onclick="RolePanels.cleanupInactiveUsers(false)">🧹 Dọn TK quá hạn</button>
-          <button class="btn btn-secondary btn-sm" onclick="RolePanels.loadAdminDashboard()">🔄 Làm mới</button>
+          <button class="btn btn-secondary btn-sm" onclick="RolePanels.loadExamSetsList()">🔄 Làm mới</button>
+          <button class="btn btn-outline btn-sm" onclick="goHome()">← Trang chủ</button>
+        </div>
+      </div>
+
+      <!-- Khung GV / Admin tải đề từ file ngoài (qua AI prompt -> .json) -->
+      <div id="examset-teacher-upload-card" class="panel-card hidden">
+        <h3 style="margin-bottom:6px;">📥 Thêm tài liệu / Đề thi ngoài (.json)</h3>
+        <p class="ui-desc" style="color:var(--muted); font-size:0.86rem; margin-bottom:10px;">
+          Bước 1: Bấm <strong>Chép Prompt mẫu</strong> gửi kèm file đề tiếng Anh (Word/PDF/ảnh) cho AI để chuyển thành <code>.json</code>.<br/>
+          Bước 2: Tải file <code>.json</code> hoặc dán vào ô dưới → hệ thống tự kiểm tra hợp lệ và duyệt thẳng vào mục <strong>Đề thi</strong> (mặc định riêng tư; tick <strong>Share</strong> để mở cho học viên). Chủ đề mới sẽ tự thêm (gắn dấu <code>!</code> chưa có lý thuyết); kiểu bài mới sẽ tự cập nhật riêng cho đề và nhắc Admin.
+        </p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+          <button type="button" class="btn btn-secondary btn-xs" onclick="RolePanels.copyExternalDocPrompt()">📋 Chép Prompt chuyển file đề sang JSON</button>
+          <button id="btn-toggle-examset-prompt" type="button" class="btn btn-outline btn-xs" onclick="RolePanels.toggleExternalPromptPreview()">👁️ Xem prompt mẫu</button>
+          <button type="button" class="btn btn-outline btn-xs" onclick="RolePanels.triggerExamSetFileUpload()">📂 Chọn file .json</button>
+          <input type="file" id="examset-file-input" accept=".json,.txt,application/json,text/plain" class="hidden" onchange="RolePanels.handleExamSetFileUpload(event)" />
+        </div>
+        <textarea id="examset-prompt-preview" class="form-textarea prompt-preview-area hidden" readonly spellcheck="false" style="margin-bottom:10px;"></textarea>
+
+        <div class="form-field">
+          <label for="examset-title-input">Tên đề thi (bỏ trống sẽ lấy tự động trong JSON):</label>
+          <input type="text" id="examset-title-input" class="form-input" placeholder="VD: Đề giữa kỳ lớp 10 - Unit 1-3" maxlength="80" />
+        </div>
+        <div class="form-field">
+          <label for="examset-json-input">Nội dung JSON đề thi *</label>
+          <textarea id="examset-json-input" class="form-textarea" style="min-height:130px;" placeholder='Dán JSON AI trả về (hoặc chọn file .json ở trên)...' spellcheck="false"></textarea>
+        </div>
+        <button id="btn-save-examset" type="button" class="btn btn-primary btn-sm" onclick="RolePanels.importTeacherExamSet()">✅ Kiểm tra &amp; Lưu vào Đề thi</button>
+        <div id="examset-upload-status" class="status-banner hidden"></div>
+      </div>
+
+      <div id="examsets-list" class="saved-list"></div>
+    </section>
+
+    <!-- 11. QUẢN TRỊ HỆ THỐNG (ADMIN): GIAO DIỆN THU GỌN + THÔNG BÁO DẠNG BÀI MỚI -->
+    <section id="view-admin" class="view hidden admin-compact">
+      <div class="section-header" style="margin-bottom:12px;">
+        <h2 style="font-size:1.25rem;">🛡️ Quản trị hệ thống (Admin)</h2>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-soft-orange btn-xs" onclick="RolePanels.cleanupInactiveUsers(false)">🧹 Dọn TK quá hạn</button>
+          <button class="btn btn-secondary btn-xs" onclick="RolePanels.loadAdminDashboard()">🔄 Làm mới</button>
         </div>
       </div>
 
       <div class="bank-stats-summary-grid">
-        <div class="bank-stat-tile"><strong id="admin-stat-users">0/900</strong><span>Tổng tài khoản (Free Cap)</span></div>
+        <div class="bank-stat-tile"><strong id="admin-stat-users">0/900</strong><span>Tổng tài khoản</span></div>
         <div class="bank-stat-tile"><strong id="admin-stat-daily">0/250</strong><span>Người dùng hôm nay</span></div>
-        <div class="bank-stat-tile"><strong id="admin-stat-expired">0</strong><span>TK quá hạn chờ dọn</span></div>
-        <div class="bank-stat-tile"><strong id="admin-stat-bank">0</strong><span>Câu hỏi Ngân hàng</span></div>
+        <div class="bank-stat-tile"><strong id="admin-stat-expired">0</strong><span>TK quá hạn</span></div>
+        <div class="bank-stat-tile"><strong id="admin-stat-bank">0</strong><span>Câu Ngân hàng</span></div>
       </div>
 
-      <!-- Phân quyền trực tiếp dựa theo Account ID / UID -->
+      <!-- Thông báo dạng bài mới & chủ đề thiếu lý thuyết -->
+      <div id="admin-alerts-card" class="panel-card hidden" style="border-color:var(--wrong-border);">
+        <h3 style="margin-bottom:8px;">🔔 Thông báo cần chú ý (Dạng bài mới / Chủ đề thiếu lý thuyết)</h3>
+        <div id="admin-alerts-list"></div>
+      </div>
+
+      <!-- Phân quyền trực tiếp theo Account ID / UID -->
       <div class="panel-card">
-        <h3>🔑 Phân quyền nhanh theo ID tài khoản</h3>
-        <p style="color:var(--muted); font-size:0.86rem; margin-top:4px;">
-          Mỗi tài khoản có một mã ID riêng (<code>EGB-XXXXXX</code> hoặc Firebase UID). Nhập ID để nâng/hạ quyền tức thì:
-        </p>
+        <h3>🔑 Phân quyền nhanh theo ID</h3>
         <div class="id-assign-row">
-          <input type="text" id="admin-assign-id-input" class="form-input" placeholder="Nhập Account ID (VD: EGB-7A9C2F) hoặc UID..." />
+          <input type="text" id="admin-assign-id-input" class="form-input" placeholder="Nhập Account ID (EGB-XXXXXX) hoặc UID..." />
           <select id="admin-assign-role-select" class="filter-select">
-            <option value="user">Người dùng (User)</option>
-            <option value="manager">Quản lý / Giáo viên (Manager)</option>
-            <option value="admin">Quản trị viên (Admin)</option>
+            <option value="user">User (Người dùng)</option>
+            <option value="manager">Manager (Quản lý / GV)</option>
+            <option value="admin">Admin (Quản trị)</option>
           </select>
-          <button type="button" class="btn btn-primary btn-sm" onclick="RolePanels.assignRoleByIdInput()">✅ Áp dụng quyền</button>
+          <button type="button" class="btn btn-primary btn-xs" onclick="RolePanels.assignRoleByIdInput()">✅ Áp dụng</button>
         </div>
       </div>
 
       <!-- Cấu hình giới hạn gói miễn phí Spark -->
       <div class="panel-card">
-        <h3 style="margin-bottom:12px;">⚙️ Cấu hình giới hạn gói Free (Firebase Spark 0đ)</h3>
-        <div class="form-grid-2">
+        <h3 style="margin-bottom:8px;">⚙️ Cấu hình giới hạn Free (Spark 0đ)</h3>
+        <div class="admin-quota-grid">
           <div class="form-field">
-            <label for="cfg-max-users">Giới hạn tổng số tài khoản (hết chỗ chặn đăng ký):</label>
+            <label for="cfg-max-users">Tổng TK tối đa:</label>
             <input type="number" id="cfg-max-users" class="form-input" value="900" min="10" max="5000" />
           </div>
           <div class="form-field">
-            <label for="cfg-max-daily">Giới hạn người dùng khác nhau / ngày:</label>
+            <label for="cfg-max-daily">Người dùng / ngày:</label>
             <input type="number" id="cfg-max-daily" class="form-input" value="250" min="10" max="1000" />
           </div>
           <div class="form-field">
-            <label for="cfg-inactive-days">Tự động xóa tài khoản 'user' nếu ngưng hoạt động quá (ngày):</label>
+            <label for="cfg-inactive-days">Xóa TK nghỉ quá (ngày):</label>
             <input type="number" id="cfg-inactive-days" class="form-input" value="3" min="1" max="365" />
           </div>
-          <div class="form-field" style="display:flex; align-items:center; padding-top:20px;">
-            <label class="save-bank-check" style="margin:0;">
+          <div class="form-field" style="display:flex; flex-direction:column; justify-content:flex-end; gap:6px;">
+            <label class="save-bank-check" style="margin:0; font-size:0.82rem;">
               <input type="checkbox" id="cfg-allow-reg" checked />
-              <span>Cho phép đăng ký tài khoản mới</span>
+              <span>Mở đăng ký mới</span>
             </label>
+            <button type="button" class="btn btn-primary btn-xs" onclick="RolePanels.saveSystemQuotaConfig()">💾 Lưu cấu hình</button>
           </div>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" onclick="RolePanels.saveSystemQuotaConfig()">💾 Lưu cấu hình giới hạn</button>
       </div>
 
       <!-- Danh sách toàn bộ tài khoản & ID -->
       <div class="panel-card">
-        <div class="step-head">
-          <h3>👥 Danh sách tài khoản (phân quyền &amp; mở khóa máy)</h3>
-          <input type="text" id="admin-user-search" class="form-input" style="max-width:280px; padding:7px 12px;" placeholder="🔍 Tìm theo ID, UID, tên, email..." oninput="RolePanels.renderAdminUsersTable()" />
+        <div class="step-head" style="margin-bottom:8px;">
+          <h3>👥 Danh sách tài khoản</h3>
+          <input type="text" id="admin-user-search" class="form-input" style="max-width:240px;" placeholder="🔍 Tìm ID, tên, email..." oninput="RolePanels.renderAdminUsersTable()" />
         </div>
         <div class="table-scroll">
           <table class="stats-table" style="margin:0;">
             <thead>
               <tr>
-                <th>Account ID / UID</th>
-                <th>Họ tên &amp; Email</th>
+                <th>ID / UID</th>
+                <th>Tên &amp; Email</th>
                 <th>Quyền</th>
                 <th>Hoạt động cuối</th>
-                <th>Thiết bị</th>
+                <th>Máy</th>
                 <th>Thao tác</th>
               </tr>
             </thead>

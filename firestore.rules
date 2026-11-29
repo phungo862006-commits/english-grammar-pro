@@ -107,5 +107,17 @@ service cloud.firestore {
         allow delete: if isManager();
       }
     }
+
+    // 6. Đề thi do Giáo viên / Admin tải lên (chỉ User xem được khi đã tick Share)
+    match /examSets/{setId} {
+      allow read: if isManager() || (isSignedIn() && resource.data.shared == true);
+      allow create, update, delete: if isManager();
+    }
+
+    // 7. Thông báo cho Admin (dạng bài mới ngoài 4 kiểu chuẩn, chủ đề thiếu lý thuyết)
+    match /adminAlerts/{alertId} {
+      allow read, create, update: if isManager();
+      allow delete: if isAdmin();
+    }
   }
 }

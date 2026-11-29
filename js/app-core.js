@@ -176,15 +176,55 @@
         TOPICS = cloneTopicsList(DEFAULT_TOPICS);
       }
       TOPIC_MAP = Object.fromEntries(TOPICS.map(t => [t.id, t]));
+      window.TOPICS = TOPICS;
+      window.TOPIC_MAP = TOPIC_MAP;
     }
 
     function saveTopicsToStorage() {
       TOPIC_MAP = Object.fromEntries(TOPICS.map(t => [t.id, t]));
+      window.TOPICS = TOPICS;
+      window.TOPIC_MAP = TOPIC_MAP;
       SafeStorage.set(STORAGE_KEYS.CUSTOM_TOPICS, TOPICS);
       if (typeof window.syncCloudContentIfAuthorized === "function") {
         window.syncCloudContentIfAuthorized();
       }
     }
+
+    window.STORAGE_KEYS = STORAGE_KEYS;
+    window.SafeStorage = SafeStorage;
+
+    function isTopicMissingTheory(topic) {
+      if (!topic) return false;
+      return Boolean(topic.missingTheory || !String(topic.formula || "").trim() || !String(topic.tip || "").trim());
+    }
+    window.isTopicMissingTheory = isTopicMissingTheory;
+
+    function ensureTopicExists(topicId, topicName = "") {
+      const cleanId = slugifyTopicId(topicId || topicName);
+      if (!cleanId) return null;
+      if (TOPIC_MAP[cleanId]) return TOPIC_MAP[cleanId];
+      const displayName = sanitizeText(topicName || cleanId.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()), 90);
+      const newTopic = {
+        id: cleanId,
+        name: displayName,
+        shortName: displayName.split(" (")[0].slice(0, 32),
+        aiNotes: "",
+        formula: "",
+        examples: [],
+        tip: "",
+        focusAdvice: "Chủ đề mới chưa bổ sung lý thuyết.",
+        missingTheory: true
+      };
+      TOPICS.push(newTopic);
+      TOPIC_MAP[cleanId] = newTopic;
+      window.TOPICS = TOPICS;
+      window.TOPIC_MAP = TOPIC_MAP;
+      if (!selectedQuizTopics.includes(cleanId)) selectedQuizTopics.push(cleanId);
+      if (!selectedJsonPromptTopics.includes(cleanId)) selectedJsonPromptTopics.push(cleanId);
+      SafeStorage.set(STORAGE_KEYS.CUSTOM_TOPICS, TOPICS);
+      return newTopic;
+    }
+    window.ensureTopicExists = ensureTopicExists;
 
     loadTopicsFromStorage();
 
@@ -257,6 +297,7 @@
     function syncQuestionBank() {
       const customList = getCustomBankQuestions().map(q => ({ ...q, isCustomBank: true }));
       QUESTION_BANK = [...DEFAULT_QUESTION_BANK, ...customList];
+      window.QUESTION_BANK = QUESTION_BANK;
       syncDynamicBankCounts();
     }
 
@@ -378,11 +419,39 @@
     ];
 
     const QUESTION_TYPE_MAP = Object.fromEntries(QUESTION_TYPES.map(t => [t.id, t]));
+    window.QUESTION_TYPES = QUESTION_TYPES;
+    window.QUESTION_TYPE_MAP = QUESTION_TYPE_MAP;
 
-    function getQuestionType(q) {
+    let currentCustomTypesMap = {};
+
+    function getQuestionTypeMeta(q, customMap = null) {
       const t = q && typeof q.type === "string" ? q.type.trim().toLowerCase() : "mcq";
-      return QUESTION_TYPE_MAP[t] ? t : "mcq";
+      if (QUESTION_TYPE_MAP[t]) return QUESTION_TYPE_MAP[t];
+      const map = customMap || currentCustomTypesMap || {};
+      if (map[t]) return map[t];
+      if (q && q.customTypeMeta) return q.customTypeMeta;
+      return QUESTION_TYPES[0];
     }
+    window.getQuestionTypeMeta = getQuestionTypeMeta;
+
+    function getQuestionType(q, customMap = null) {
+      const t = q && typeof q.type === "string" ? q.type.trim().toLowerCase() : "mcq";
+      if (QUESTION_TYPE_MAP[t]) return t;
+      const map = customMap || currentCustomTypesMap || {};
+      if (map[t] || (q && q.customTypeMeta)) return t;
+      return "mcq";
+    }
+
+    function getEffectiveRenderMode(q, customMap = null) {
+      const t = getQuestionType(q, customMap);
+      if (QUESTION_TYPE_MAP[t]) return t;
+      const meta = getQuestionTypeMeta(q, customMap);
+      if (meta && meta.renderMode === "choice") return "choice";
+      if (meta && meta.renderMode === "input") return "input";
+      if (Array.isArray(q?.options) && q.options.length >= 2) return "choice";
+      return "input";
+    }
+    window.getEffectiveRenderMode = getEffectiveRenderMode;
 
     function normalizeEnglishAnswer(str) {
       let s = String(str ?? "")
@@ -436,8 +505,8 @@
     function isQuestionAnswerCorrect(q) {
       if (!q) return false;
       if (typeof q.isUserCorrect === "boolean") return q.isUserCorrect;
-      const t = getQuestionType(q);
-      if (t === "mcq") return q.userAnswer === q.ans;
+      const mode = getEffectiveRenderMode(q);
+      if (mode === "mcq" || mode === "choice") return q.userAnswer === q.ans;
       const accepted = Array.isArray(q.answers) && q.answers.length > 0
         ? q.answers
         : (q.answer ? [q.answer] : []);
@@ -445,9 +514,9 @@
     }
 
     function getPrimaryCorrectText(q) {
-      const t = getQuestionType(q);
-      const letters = ["A", "B", "C", "D"];
-      if (t === "mcq") {
+      const mode = getEffectiveRenderMode(q);
+      const letters = ["A", "B", "C", "D", "E", "F"];
+      if (mode === "mcq" || mode === "choice") {
         const opt = Array.isArray(q.options) ? q.options[q.ans] : "";
         return `${letters[q.ans] || ""}. ${opt || ""}`;
       }
@@ -456,10 +525,10 @@
     }
 
     function getUserAnswerDisplayText(q) {
-      const t = getQuestionType(q);
-      const letters = ["A", "B", "C", "D"];
+      const mode = getEffectiveRenderMode(q);
+      const letters = ["A", "B", "C", "D", "E", "F"];
       if (q.userAnswer === null || q.userAnswer === undefined || q.userAnswer === "") return "Chưa trả lời";
-      if (t === "mcq") {
+      if (mode === "mcq" || mode === "choice") {
         if (Array.isArray(q.options) && q.options[q.userAnswer] !== undefined) {
           return `${letters[q.userAnswer]}. ${q.options[q.userAnswer]}`;
         }
@@ -524,6 +593,8 @@
     let currentView = "home";
     let currentLevel = "basic";
     let currentQuestionCount = DEFAULT_QUESTION_COUNT; // Số câu đang dùng khi tạo/làm bài
+    window.getCurrentQuestionCount = () => currentQuestionCount;
+    window.setCurrentQuestionCount = n => { currentQuestionCount = Number(n) || DEFAULT_QUESTION_COUNT; };
     let pickedQuestionCount = null; // Số câu đã bấm chọn trong ô Tạo đề (null = chưa chọn)
     let selectedQuizLevel = null; // Mức độ đã bấm chọn trong ô Tạo đề (null = chưa chọn)
     let homeBookSpreadIndex = 0; // Tờ hiện tại của cuốn sách Trang chủ (10 chủ đề/tờ)
@@ -1107,6 +1178,7 @@
       void targetView.offsetWidth;
       targetView.classList.add("view-enter");
       currentView = viewId;
+      window.currentView = viewId;
 
       const btnHomeTop = document.getElementById("btnHomeTop");
       if (viewId === "home") {
@@ -1426,7 +1498,8 @@
         return items.map((t, i) => `
           <div class="book-toc-line readonly">
             <span class="book-toc-num">${baseOffset + i + 1}.</span>
-            <span>${escapeHtml(t.name)}</span>
+            <span style="flex:1;">${escapeHtml(t.name)}</span>
+            ${isTopicMissingTheory(t) ? `<span class="missing-theory-bang" title="Lý thuyết chưa được bổ sung">!</span>` : ""}
           </div>
         `).join("");
       };
@@ -1560,9 +1633,12 @@
         const idx = TOPICS.findIndex(item => item.id === t.id);
         const bankCount = QUESTION_BANK.filter(q => q.topic === t.id).length;
 
-        leftTitle.textContent = `${idx + 1}. ${t.name}`;
+        const missingTh = isTopicMissingTheory(t);
+        leftTitle.textContent = `${idx + 1}. ${t.name}${missingTh ? " (!)" : ""}`;
         leftBadge.textContent = `${bankCount} câu NH`;
-        leftBody.innerHTML = `
+        leftBody.innerHTML = missingTh
+          ? `<div class="missing-theory-notice">⚠️ <strong>Chủ đề này chưa được bổ sung lý thuyết.</strong><br/>Quản lý / Admin hãy bấm nút <strong>✏️ Sửa lý thuyết</strong> ở góc trên bên phải sách để cập nhật công thức và ví dụ.</div>`
+          : `
           <div>
             <strong style="display:block; margin-bottom:5px; font-size:0.84rem; color:var(--primary);">📐 Công thức trọng tâm:</strong>
             <div class="formula-box">${escapeHtml(t.formula)}</div>
@@ -1572,7 +1648,9 @@
 
         rightTitle.textContent = "📌 Ví dụ & Mẹo nhớ";
         rightBadge.textContent = `Chủ đề ${idx + 1}/${TOPICS.length}`;
-        rightBody.innerHTML = `
+        rightBody.innerHTML = missingTh
+          ? `<div style="color:var(--muted); font-size:0.86rem; font-style:italic; padding:8px 4px;">Chưa có ví dụ và mẹo nhớ cho chủ đề này.</div>`
+          : `
           <ul class="example-list">
             ${(t.examples || []).map(ex => `
               <li>
@@ -1618,6 +1696,7 @@
             <button type="button" class="book-toc-line clickable" onclick="openReviewTopicDetail('${t.id}')">
               <span class="book-toc-num">${origIdx + 1}.</span>
               <span style="flex:1;">${escapeHtml(t.name)}</span>
+              ${isTopicMissingTheory(t) ? `<span class="missing-theory-bang" title="Lý thuyết chưa được bổ sung">!</span>` : ""}
               <span style="opacity:0.55;">→</span>
             </button>
           `;
@@ -1957,7 +2036,8 @@ CHỈ trả về một đối tượng JSON hợp lệ duy nhất (đặt trong 
         formula,
         examples,
         tip,
-        focusAdvice
+        focusAdvice,
+        missingTheory: false
       };
 
       if (wasEditing) {
@@ -2210,6 +2290,7 @@ CHỈ trả về một đối tượng JSON hợp lệ duy nhất (đặt trong 
               <span style="display:flex; align-items:flex-start; gap:6px; flex:1; min-width:0;">
                 <span class="book-toc-num">${origIdx + 1}.</span>
                 <span>${escapeHtml(t.name)}</span>
+                ${isTopicMissingTheory(t) ? `<span class="missing-theory-bang" title="Lý thuyết chưa được bổ sung">!</span>` : ""}
               </span>
               <span style="display:inline-flex; align-items:center; flex-shrink:0;">
                 ${bankPillHtml}
@@ -2540,13 +2621,15 @@ CHỈ trả về một đối tượng JSON hợp lệ duy nhất (đặt trong 
 
     function cloneWithShuffledOptions(raw, isReview = false, preserveOrder = false) {
       const qType = getQuestionType(raw);
+      const effMode = getEffectiveRenderMode(raw);
 
-      if (qType === "fill") {
+      if (effMode === "fill" || effMode === "input") {
         const answers = Array.isArray(raw.answers) && raw.answers.length > 0
           ? raw.answers.map(a => sanitizeText(a, 120)).filter(Boolean)
           : (raw.answer ? [sanitizeText(raw.answer, 120)] : []);
         return {
-          type: "fill",
+          type: qType,
+          customTypeMeta: raw.customTypeMeta || null,
           topic: raw.topic,
           level: raw.level,
           q: sanitizeText(raw.q, 400),
@@ -2632,7 +2715,8 @@ CHỈ trả về một đối tượng JSON hợp lệ duy nhất (đặt trong 
       const hasAnyWrongExp = mappedWrong.some(s => s.length > 0);
 
       return {
-        type: "mcq",
+        type: qType,
+        customTypeMeta: raw.customTypeMeta || null,
         topic: raw.topic,
         level: raw.level,
         q: sanitizeText(raw.q, 400),
@@ -4251,11 +4335,19 @@ QUY TẮC BẮT BUỘC & ĐA DẠNG ĐỀ:
       initQuizSession(qs, false, "Dán JSON (0 tốn API)", false);
     }
 
-    function initQuizSession(questions, wrongOnly = false, source = DEFAULT_SOURCE, fallbackUsed = false) {
+    function initQuizSession(questions, wrongOnly = false, source = DEFAULT_SOURCE, fallbackUsed = false, customTypes = null) {
       isWrongOnlyMode = wrongOnly;
       isResumedFromInProgress = false;
       currentQuizSource = source;
       usedAIFallback = fallbackUsed;
+      currentCustomTypesMap = {};
+      if (Array.isArray(customTypes)) {
+        customTypes.forEach(ct => {
+          if (ct && ct.id) currentCustomTypesMap[String(ct.id).toLowerCase()] = ct;
+        });
+      } else if (customTypes && typeof customTypes === "object") {
+        currentCustomTypesMap = { ...customTypes };
+      }
       quizQuestions = questions;
       currentIndex = 0;
       score = 0;
@@ -4466,9 +4558,10 @@ QUY TẮC BẮT BUỘC & ĐA DẠNG ĐỀ:
       currentOrderPickedIndices = [];
       const item = quizQuestions[currentIndex];
       const total = quizQuestions.length;
-      const letters = ["A", "B", "C", "D"];
+      const letters = ["A", "B", "C", "D", "E", "F"];
       const qType = getQuestionType(item);
-      const typeMeta = QUESTION_TYPE_MAP[qType] || QUESTION_TYPES[0];
+      const effMode = getEffectiveRenderMode(item);
+      const typeMeta = getQuestionTypeMeta(item);
 
       document.getElementById("quiz-progress-text").textContent =
         `Câu ${currentIndex + 1} / ${total}`;
@@ -4486,8 +4579,8 @@ QUY TẮC BẮT BUỘC & ĐA DẠNG ĐỀ:
       const revBadge = document.getElementById("quiz-review-badge");
       revBadge.classList.toggle("hidden", !item.isReview);
 
-      document.getElementById("quiz-topic-label").textContent =
-        TOPIC_MAP[item.topic]?.name || item.topic;
+      const topicLbl = document.getElementById("quiz-topic-label");
+      if (topicLbl) topicLbl.textContent = "";
 
       const percent = (currentIndex / total) * 100;
       document.getElementById("quiz-progress-bar").style.width = percent + "%";
@@ -4507,7 +4600,7 @@ QUY TẮC BẮT BUỘC & ĐA DẠNG ĐỀ:
       const optionsEl = document.getElementById("options-list");
       const interactiveEl = document.getElementById("interactive-answer-area");
 
-      if (qType === "mcq") {
+      if (effMode === "mcq" || effMode === "choice") {
         optionsEl.classList.remove("hidden");
         interactiveEl.classList.add("hidden");
         interactiveEl.innerHTML = "";
@@ -4517,7 +4610,7 @@ QUY TẮC BẮT BUỘC & ĐA DẠNG ĐỀ:
             <span>${escapeHtml(opt)}</span>
           </button>
         `).join("");
-      } else if (qType === "fill") {
+      } else if (effMode === "fill" || effMode === "input") {
         optionsEl.classList.add("hidden");
         optionsEl.innerHTML = "";
         interactiveEl.classList.remove("hidden");
@@ -4741,7 +4834,7 @@ QUY TẮC BẮT BUỘC & ĐA DẠNG ĐỀ:
       item.userAnswer = chosenIdx;
 
       const isCorrect = chosenIdx === item.ans;
-      const letters = ["A", "B", "C", "D"];
+      const letters = ["A", "B", "C", "D", "E", "F"];
       const buttons = document.querySelectorAll(".option-btn");
 
       buttons.forEach((btn, idx) => {

@@ -419,8 +419,12 @@ window.PlatformAuth = (() => {
     const pass = (document.getElementById("auth-password-input")?.value || "");
     const displayName = (document.getElementById("auth-name-input")?.value || "").trim();
 
+    if (mode === "register" && !displayName) {
+      setAuthMessage("err", "⚠️ Vui lòng nhập Tên tài khoản để đăng ký.");
+      return;
+    }
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setAuthMessage("err", "⚠️ Vui lòng nhập địa chỉ Email hợp lệ.");
+      setAuthMessage("err", "⚠️ Vui lòng nhập địa chỉ Gmail / Email hợp lệ.");
       return;
     }
     if (pass.length < 6) {
@@ -503,6 +507,18 @@ window.PlatformAuth = (() => {
     document.querySelectorAll(".js-online-only").forEach(el => {
       el.classList.toggle("hidden", !isOnline);
     });
+
+    // Đổi nhãn nút Phòng thi & Đề thi theo quyền (User vs Manager/Admin)
+    const examBtnIco = document.getElementById("home-exam-btn-ico");
+    const examBtnLbl = document.getElementById("home-exam-btn-label");
+    if (examBtnIco && examBtnLbl) {
+      examBtnIco.textContent = canManage ? "🏫" : "🔑";
+      examBtnLbl.textContent = canManage ? "Phòng thi (GV)" : "Nhập mã phòng";
+    }
+    const setsBtnLbl = document.getElementById("home-examsets-btn-label");
+    if (setsBtnLbl) {
+      setsBtnLbl.textContent = canManage ? "Đề thi & Tài liệu" : "Đề thi chia sẻ";
+    }
   }
 
   async function copyMyAccountId() {

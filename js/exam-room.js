@@ -1,23 +1,28 @@
 // =========================================================
 // EXAM-ROOM.JS — PHÒNG THI 40–60 NGƯỜI THỜI GIAN THỰC (SPARK FREE-TIER)
-// Giáo viên: tạo phòng mã 6 ký tự, giám sát live vi phạm & điểm, xuất CSV
-// Thí sinh: nhập mã phòng, thi đủ 4 kiểu bài + đồng hồ đếm ngược + Anti-Cheat
+// - Manager / Admin: Tạo phòng ở trạng thái CHỜ (waiting), chọn nguồn Ngân hàng hoặc Đề thi,
+//                    bấm "Bắt đầu thi" (open) để cả phòng vào làm cùng lúc, giám sát live & xuất CSV
+// - User: Chỉ hiện khung "Nhập mã phòng", vào phòng chờ, CHẶN vào muộn khi phòng đã bắt đầu
 // =========================================================
 
 window.ExamRoom = (() => {
   let monitorRoomUnsub = null;
   let monitorParticipantsUnsub = null;
   let studentRoomUnsub = null;
+  let waitRoomUnsub = null;
 
   let currentMonitorCode = null;
   let currentMonitorParticipants = [];
+  let cachedExamSetsForRoom = [];
 
-  // Trạng thái thí sinh đang làm bài thi
+  // Trạng thái thí sinh đang chờ hoặc đang làm bài thi
+  let waitingExamCode = null;
   let takingExam = false;
   let examCode = null;
   let examRoomData = null;
+  let examCustomTypesMap = {};
   let examQuestions = [];
-  let examAnswers = []; // Lưu câu trả lời của thí sinh cho từng câu
+  let examAnswers = [];
   let examIdx = 0;
   let examOrderPicked = [];
   let examTimerInterval = null;
@@ -38,33 +43,87 @@ window.ExamRoom = (() => {
       window.showToast("🔒 Tính năng Phòng thi yêu cầu đăng nhập tài khoản Online (Firebase).", "warn");
       return;
     }
+    stopWaitListener();
     const canManage = window.PlatformAuth.canManageContent();
     document.getElementById("exam-teacher-section")?.classList.toggle("hidden", !canManage);
+    const hubTitle = document.getElementById("exam-hub-title");
+    if (hubTitle) {
+      hubTitle.textContent = canManage ? "🏫 Quản lý Phòng thi (40–60 người)" : "🔑 Nhập mã phòng thi";
+    }
     document.getElementById("exam-join-status")?.classList.add("hidden");
     if (canManage) {
       loadTeacherRoomsList();
+      loadExamSetsDropdown();
     }
     window.switchView("exam-hub");
+  }
+
+  function onRoomSourceChange() {
+    const src = document.getElementById("room-source-select")?.value || "bank";
+    const isSet = src === "exam_set";
+    document.getElementById("room-examset-wrap")?.classList.toggle("hidden", !isSet);
+    document.getElementById("room-count-wrap")?.classList.toggle("hidden", isSet);
+    document.getElementById("room-level-wrap")?.classList.toggle("hidden", isSet);
+  }
+
+  async function loadExamSetsDropdown() {
+    const sel = document.getElementById("room-examset-select");
+    if (!sel || !window.FB?.db) return;
+    try {
+      const { db, collection, getDocs } = window.FB;
+      const snap = await getDocs(collection(db, "examSets"));
+      cachedExamSetsForRoom = snap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0));
+
+      if (cachedExamSetsForRoom.length === 0) {
+        sel.innerHTML = `<option value="">-- Chưa có đề thi nào trong mục Đề thi --</option>`;
+        return;
+      }
+      sel.innerHTML = cachedExamSetsForRoom.map(s =>
+        `<option value="${window.escapeHtml(s.id)}">${window.escapeHtml(s.title)} (${(s.questions || []).length} câu)</option>`
+      ).join("");
+    } catch (_) {
+      sel.innerHTML = `<option value="">-- Không tải được danh sách đề thi --</option>`;
+    }
   }
 
   // --- PHẦN GIÁO VIÊN / QUẢN LÝ TẠO & GIÁM SÁT PHÒNG THI ---
   async function createExamRoom() {
     if (!window.PlatformAuth.canManageContent()) return;
-    const title = window.sanitizeText(document.getElementById("room-title-input")?.value || "", 80) || "Bài kiểm tra trực tuyến";
+    const source = document.getElementById("room-source-select")?.value || "bank";
+    let title = window.sanitizeText(document.getElementById("room-title-input")?.value || "", 80);
     const count = Number(document.getElementById("room-count-select")?.value || 20);
     const level = document.getElementById("room-level-select")?.value || "all";
     const durationMin = Math.max(5, Math.min(120, Number(document.getElementById("room-duration-input")?.value || 20)));
     const maxStudents = Math.max(5, Math.min(60, Number(document.getElementById("room-max-students-input")?.value || 60)));
     const maxViolations = Number(document.getElementById("room-max-violations-select")?.value ?? 3);
 
-    // Tạo bộ câu hỏi từ ngân hàng hiện có (đủ 4 kiểu bài)
-    const prevCount = window.currentQuestionCount;
-    window.currentQuestionCount = count;
-    const builtQs = window.buildQuizQuestionsFromBank(level, window.TOPICS.map(t => t.id), window.QUESTION_TYPES.map(t => t.id));
-    window.currentQuestionCount = prevCount;
+    let builtQs = [];
+    let customTypes = [];
+
+    if (source === "exam_set") {
+      const setId = document.getElementById("room-examset-select")?.value || "";
+      const chosenSet = cachedExamSetsForRoom.find(s => s.id === setId);
+      if (!chosenSet || !Array.isArray(chosenSet.questions) || chosenSet.questions.length === 0) {
+        window.showToast("⚠️ Vui lòng chọn một Đề thi hợp lệ trong mục Đề thi.", "warn");
+        return;
+      }
+      builtQs = chosenSet.questions;
+      customTypes = Array.isArray(chosenSet.customTypes) ? chosenSet.customTypes : [];
+      if (!title) title = chosenSet.title || "Bài kiểm tra trực tuyến";
+    } else {
+      if (!title) title = "Bài kiểm tra trực tuyến";
+      const prevCount = window.getCurrentQuestionCount ? window.getCurrentQuestionCount() : 20;
+      if (window.setCurrentQuestionCount) window.setCurrentQuestionCount(count);
+      const topicIds = (window.TOPICS || []).map(t => t.id);
+      const typeIds = (window.QUESTION_TYPES || []).map(t => t.id);
+      builtQs = window.buildQuizQuestionsFromBank(level, topicIds, typeIds);
+      if (window.setCurrentQuestionCount) window.setCurrentQuestionCount(prevCount);
+    }
 
     if (!builtQs || builtQs.length === 0) {
-      window.showToast("⚠️ Không đủ câu hỏi trong Ngân hàng để tạo phòng thi.", "warn");
+      window.showToast("⚠️ Không đủ câu hỏi để tạo phòng thi.", "warn");
       return;
     }
 
@@ -79,21 +138,22 @@ window.ExamRoom = (() => {
       await setDoc(doc(db, "examRooms", code), {
         code,
         title,
-        level,
+        level: source === "exam_set" ? "exam_set" : level,
         questionCount: builtQs.length,
         durationMin,
         maxStudents,
         maxViolations,
-        status: "open", // open | closed
+        status: "waiting", // waiting -> open -> closed
         hostUid: profile.uid,
         hostAccountId: profile.accountId,
         hostName: profile.displayName,
         questions: builtQs,
+        customTypes,
         createdAt: serverTimestamp(),
         createdMs: Date.now()
       });
 
-      window.showToast(`✅ Đã tạo phòng thi mã ${code} (${builtQs.length} câu, tối đa ${maxStudents} thí sinh)!`, "info");
+      window.showToast(`✅ Đã tạo phòng chờ mã ${code}! Gửi mã cho thí sinh vào rồi bấm "Bắt đầu thi".`, "info");
       openTeacherMonitor(code);
     } catch (err) {
       if (!window.FB.handleFirebaseQuotaError(err)) {
@@ -123,8 +183,12 @@ window.ExamRoom = (() => {
       }
 
       listEl.innerHTML = rooms.slice(0, 15).map(r => {
-        const stCls = r.status === "open" ? "exam-status-open" : "exam-status-closed";
-        const stLabel = r.status === "open" ? "🟢 Đang mở" : "🔴 Đã đóng";
+        const stCls = r.status === "waiting"
+          ? "exam-status-waiting"
+          : (r.status === "open" ? "exam-status-open" : "exam-status-closed");
+        const stLabel = r.status === "waiting"
+          ? "🟡 Phòng chờ"
+          : (r.status === "open" ? "🟢 Đang thi" : "🔴 Đã kết thúc");
         return `
           <div class="saved-item">
             <div class="saved-item-header">
@@ -135,11 +199,11 @@ window.ExamRoom = (() => {
                   <span>📝 ${r.questionCount} câu</span>
                   <span>⏱️ ${r.durationMin} phút</span>
                   <span>👥 Tối đa ${r.maxStudents} người</span>
-                  <span>🛡️ Giới hạn ${r.maxViolations > 0 ? r.maxViolations + " lỗi" : "chỉ ghi nhận"}</span>
+                  <span>🛡️ ${r.maxViolations > 0 ? "Thu bài sau " + r.maxViolations + " lỗi" : "Chỉ ghi nhận"}</span>
                 </div>
               </div>
               <div class="saved-actions">
-                <button class="btn btn-primary btn-xs" onclick="ExamRoom.openTeacherMonitor('${r.code}')">📡 Giám sát phòng</button>
+                <button class="btn btn-primary btn-xs" onclick="ExamRoom.openTeacherMonitor('${r.code}')">📡 Giám sát</button>
                 <button class="btn btn-soft-orange btn-xs" onclick="ExamRoom.deleteRoom('${r.code}')">🗑️ Xóa</button>
               </div>
             </div>
@@ -176,15 +240,39 @@ window.ExamRoom = (() => {
       }
       const r = snap.data();
       document.getElementById("monitor-room-title").textContent = r.title;
-      const isOpen = r.status === "open";
       const stEl = document.getElementById("monitor-room-status");
-      stEl.className = "exam-status-badge " + (isOpen ? "exam-status-open" : "exam-status-closed");
-      stEl.textContent = isOpen ? "🟢 Đang mở nhận thí sinh" : "🔴 Đã đóng phòng thi";
+      const startBtn = document.getElementById("btn-start-exam-room");
       const toggleBtn = document.getElementById("btn-toggle-room-status");
-      if (toggleBtn) {
-        toggleBtn.textContent = isOpen ? "🔒 Đóng phòng & thu bài" : "🔓 Mở lại phòng thi";
-        toggleBtn.dataset.nextStatus = isOpen ? "closed" : "open";
+
+      if (r.status === "waiting") {
+        stEl.className = "exam-status-badge exam-status-waiting";
+        stEl.textContent = "🟡 Phòng chờ — thí sinh đang vào (bấm Bắt đầu thi để khởi chạy)";
+        startBtn?.classList.remove("hidden");
+        if (toggleBtn) {
+          toggleBtn.textContent = "🔒 Hủy / Đóng phòng";
+          toggleBtn.dataset.nextStatus = "closed";
+          toggleBtn.classList.remove("hidden");
+        }
+      } else if (r.status === "open") {
+        stEl.className = "exam-status-badge exam-status-open";
+        stEl.textContent = "🟢 Đang thi (đã chặn thí sinh vào muộn)";
+        startBtn?.classList.add("hidden");
+        if (toggleBtn) {
+          toggleBtn.textContent = "🔒 Kết thúc & thu bài";
+          toggleBtn.dataset.nextStatus = "closed";
+          toggleBtn.classList.remove("hidden");
+        }
+      } else {
+        stEl.className = "exam-status-badge exam-status-closed";
+        stEl.textContent = "🔴 Đã kết thúc phòng thi";
+        startBtn?.classList.add("hidden");
+        if (toggleBtn) {
+          toggleBtn.textContent = "🟡 Mở lại phòng chờ";
+          toggleBtn.dataset.nextStatus = "waiting";
+          toggleBtn.classList.remove("hidden");
+        }
       }
+
       document.getElementById("monitor-room-meta").textContent =
         `${r.questionCount} câu • ${r.durationMin} phút • Tối đa ${r.maxStudents} thí sinh • Chống gian lận: ${r.maxViolations > 0 ? "Tự thu bài sau " + r.maxViolations + " lỗi" : "Chỉ ghi nhận"}`;
     });
@@ -206,14 +294,15 @@ window.ExamRoom = (() => {
     if (!tbody) return;
 
     if (list.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:18px;">Chưa có thí sinh nào vào phòng. Hãy gửi mã phòng 6 ký tự cho học viên!</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:16px;">Chưa có thí sinh nào vào phòng chờ. Hãy gửi mã 6 ký tự cho học viên!</td></tr>`;
       return;
     }
 
     tbody.innerHTML = list.map(p => {
-      const stLabel = p.status === "submitted"
-        ? (p.autoSubmitted ? "⚠️ Thu bài tự động" : "✅ Đã nộp bài")
-        : "✍️ Đang làm bài";
+      let stLabel = "✍️ Đang làm bài";
+      if (p.status === "waiting") stLabel = "⏳ Trong phòng chờ";
+      else if (p.status === "submitted") stLabel = p.autoSubmitted ? "⚠️ Thu bài tự động" : "✅ Đã nộp bài";
+
       const vCount = Number(p.violationsCount || 0);
       const lastV = Array.isArray(p.violations) && p.violations.length > 0
         ? p.violations[p.violations.length - 1].detail
@@ -234,6 +323,27 @@ window.ExamRoom = (() => {
     }).join("");
   }
 
+  async function startExamRoom() {
+    if (!currentMonitorCode) return;
+    const count = currentMonitorParticipants.length;
+    const ok = await window.openConfirmModal({
+      title: "▶️ Bắt đầu thi ngay bây giờ?",
+      message: `Hiện có ${count} thí sinh trong phòng chờ. Sau khi bấm Bắt đầu, cả phòng sẽ vào làm bài đồng thời và hệ thống sẽ CHẶN thí sinh vào muộn.`,
+      confirmText: "Bắt đầu thi"
+    });
+    if (!ok) return;
+    try {
+      await window.FB.updateDoc(window.FB.doc(window.FB.db, "examRooms", currentMonitorCode), {
+        status: "open",
+        startedAt: window.FB.serverTimestamp(),
+        startedMs: Date.now()
+      });
+      window.showToast("▶️ Đã bắt đầu thi! Thí sinh vào muộn đã bị chặn.", "info");
+    } catch (err) {
+      window.FB.handleFirebaseQuotaError(err);
+    }
+  }
+
   async function toggleRoomStatus() {
     if (!currentMonitorCode) return;
     const btn = document.getElementById("btn-toggle-room-status");
@@ -242,7 +352,10 @@ window.ExamRoom = (() => {
       await window.FB.updateDoc(window.FB.doc(window.FB.db, "examRooms", currentMonitorCode), {
         status: nextStatus
       });
-      window.showToast(nextStatus === "closed" ? "🔒 Đã đóng phòng thi (thí sinh đang thi sẽ tự động nộp bài)." : "🔓 Đã mở lại phòng thi.", "info");
+      const msg = nextStatus === "closed"
+        ? "🔒 Đã đóng phòng thi (thí sinh đang thi sẽ tự động nộp bài)."
+        : "🟡 Đã mở lại phòng chờ.";
+      window.showToast(msg, "info");
     } catch (err) {
       window.FB.handleFirebaseQuotaError(err);
     }
@@ -274,15 +387,14 @@ window.ExamRoom = (() => {
     const rows = currentMonitorParticipants.map(p => [
       p.accountId || p.uid,
       `"${String(p.displayName || "").replace(/"/g, '""')}"`,
-      p.status === "submitted" ? (p.autoSubmitted ? "Thu bai tu dong" : "Da nop") : "Dang lam",
+      p.status === "submitted" ? (p.autoSubmitted ? "Thu bai tu dong" : "Da nop") : (p.status === "waiting" ? "Phong cho" : "Dang lam"),
       p.score ?? 0,
       p.total ?? 0,
       p.percent ?? 0,
       p.violationsCount ?? 0,
       p.submittedAt || ""
     ].join(","));
-    const csv = "﻿" + [headers.join(","), ...rows].join("
-");
+    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -301,7 +413,17 @@ window.ExamRoom = (() => {
     }).catch(() => {});
   }
 
-  // --- PHẦN THÍ SINH VÀO PHÒNG & LÀM BÀI THI CÓ CHỐNG GIAN LẬN ---
+  // --- PHẦN THÍ SINH VÀO PHÒNG CHỜ & LÀM BÀI THI CÓ CHỐNG GIAN LẬN ---
+  function stopWaitListener() {
+    if (waitRoomUnsub) { waitRoomUnsub(); waitRoomUnsub = null; }
+    waitingExamCode = null;
+  }
+
+  function leaveWaitingRoom() {
+    stopWaitListener();
+    showExamHub();
+  }
+
   async function joinRoomByCode() {
     const input = document.getElementById("join-room-code-input");
     const statusEl = document.getElementById("exam-join-status");
@@ -321,7 +443,7 @@ window.ExamRoom = (() => {
 
     setStatus("info", "⏳ Đang kiểm tra phòng thi...");
     try {
-      const { db, doc, getDoc, collection, getDocs, setDoc, serverTimestamp } = window.FB;
+      const { db, doc, getDoc, setDoc, serverTimestamp } = window.FB;
       const roomRef = doc(db, "examRooms", code);
       const roomSnap = await getDoc(roomRef);
 
@@ -331,11 +453,6 @@ window.ExamRoom = (() => {
       }
 
       const room = roomSnap.data();
-      if (room.status !== "open") {
-        setStatus("err", "🔒 Phòng thi này đã đóng.");
-        return;
-      }
-
       const profile = window.PlatformAuth.getCurrentProfile();
       const myPartRef = doc(db, "examRooms", code, "participants", profile.uid);
       const myPartSnap = await getDoc(myPartRef);
@@ -346,21 +463,28 @@ window.ExamRoom = (() => {
         return;
       }
 
-      if (!myPartSnap.exists()) {
-        const allSnap = await getDocs(collection(db, "examRooms", code, "participants"));
-        if (allSnap.size >= Number(room.maxStudents || 60)) {
-          setStatus("err", `🚫 Phòng thi đã đầy (${room.maxStudents}/${room.maxStudents} thí sinh).`);
-          return;
-        }
+      if (room.status === "closed") {
+        setStatus("err", "🔒 Phòng thi này đã kết thúc.");
+        return;
       }
 
+      // CHẶN THÍ SINH VÀO MUỘN nếu phòng đã bấm Bắt đầu thi (open)
+      if (room.status === "open") {
+        const wasAlreadyIn = myPartSnap.exists() && ["waiting", "in_progress"].includes(myPartSnap.data().status);
+        if (!wasAlreadyIn) {
+          setStatus("err", "🚫 Phòng thi đã bắt đầu — hệ thống chặn thí sinh vào muộn!");
+          return;
+        }
+        await setDoc(myPartRef, { status: "in_progress" }, { merge: true });
+        startStudentExamSession(code, room);
+        return;
+      }
+
+      // Trạng thái phòng chờ (waiting)
       const ok = await window.openConfirmModal({
-        title: `🏫 Vào phòng thi: ${room.title}`,
-        message: `• Mã phòng: ${code}
-• Số câu: ${room.questionCount} câu • Thời gian: ${room.durationMin} phút
-• Quy chế chống gian lận: Bắt buộc Toàn màn hình; không chuyển tab, không mở cửa sổ nổi, không copy/paste, không bật dịch tự động.
-• ${room.maxViolations > 0 ? `Vi phạm ${room.maxViolations} lần sẽ TỰ ĐỘNG THU BÀI.` : "Mọi vi phạm sẽ được ghi nhận gửi Giáo viên."}`,
-        confirmText: "Bật toàn màn hình & Bắt đầu thi"
+        title: `⏳ Vào phòng chờ: ${room.title}`,
+        message: `• Mã phòng: ${code}\n• Số câu: ${room.questionCount} câu • Thời gian: ${room.durationMin} phút\n• Bạn sẽ đợi trong Phòng chờ cho đến khi Giáo viên bấm "Bắt đầu thi".\n• Quy chế chống gian lận: Toàn màn hình; không chuyển tab, không copy/paste, không bật dịch tự động.`,
+        confirmText: "Vào phòng chờ"
       });
       if (!ok) return;
 
@@ -368,16 +492,16 @@ window.ExamRoom = (() => {
         uid: profile.uid,
         accountId: profile.accountId,
         displayName: profile.displayName,
-        status: "in_progress",
+        status: "waiting",
         score: 0,
-        total: room.questions.length,
+        total: (room.questions || []).length,
         percent: 0,
         violationsCount: 0,
         violations: [],
         joinedAt: serverTimestamp()
       }, { merge: true });
 
-      startStudentExamSession(code, room);
+      enterStudentWaitingRoom(code, room);
     } catch (err) {
       if (!window.FB.handleFirebaseQuotaError(err)) {
         setStatus("err", "❌ Không thể vào phòng thi: " + (err.message || err));
@@ -385,12 +509,57 @@ window.ExamRoom = (() => {
     }
   }
 
+  function enterStudentWaitingRoom(code, room) {
+    stopWaitListener();
+    waitingExamCode = code;
+
+    document.getElementById("wait-room-title").textContent = room.title || "Phòng chờ thi";
+    document.getElementById("wait-room-code").textContent = code;
+    document.getElementById("wait-room-meta").textContent =
+      `📝 ${room.questionCount} câu • ⏱️ ${room.durationMin} phút • 🛡️ ${room.maxViolations > 0 ? "Tự thu bài sau " + room.maxViolations + " lỗi" : "Giám sát vi phạm"}`;
+
+    window.switchView("exam-wait");
+
+    const { db, doc, onSnapshot, updateDoc } = window.FB;
+    waitRoomUnsub = onSnapshot(doc(db, "examRooms", code), async snap => {
+      if (waitingExamCode !== code) return;
+      if (!snap.exists()) {
+        stopWaitListener();
+        window.showToast("⚠️ Phòng thi đã bị xóa bởi Giáo viên.", "warn");
+        showExamHub();
+        return;
+      }
+      const latestRoom = snap.data();
+      if (latestRoom.status === "closed") {
+        stopWaitListener();
+        window.showToast("🔒 Giáo viên đã đóng phòng thi.", "warn");
+        showExamHub();
+        return;
+      }
+      if (latestRoom.status === "open") {
+        stopWaitListener();
+        const uid = window.PlatformAuth.getCurrentUser()?.uid;
+        if (uid) {
+          await updateDoc(doc(db, "examRooms", code, "participants", uid), { status: "in_progress" }).catch(() => {});
+        }
+        window.showToast("🚀 Giáo viên đã bắt đầu thi! Chúc bạn làm bài tốt!", "info");
+        startStudentExamSession(code, latestRoom);
+      }
+    });
+  }
+
   function startStudentExamSession(code, room) {
     takingExam = true;
     examSubmitted = false;
     examCode = code;
     examRoomData = room;
-    examQuestions = room.questions.map(q => window.cloneWithShuffledOptions(q, false, false));
+    examCustomTypesMap = {};
+    if (Array.isArray(room.customTypes)) {
+      room.customTypes.forEach(ct => {
+        if (ct && ct.id) examCustomTypesMap[String(ct.id).toLowerCase()] = ct;
+      });
+    }
+    examQuestions = (room.questions || []).map(q => window.cloneWithShuffledOptions(q, false, false));
     examAnswers = new Array(examQuestions.length).fill(null);
     examIdx = 0;
     examSecondsLeft = Number(room.durationMin || 20) * 60;
@@ -402,7 +571,6 @@ window.ExamRoom = (() => {
     renderExamQuestion();
     startExamTimer();
 
-    // Lắng nghe trạng thái phòng: nếu Giáo viên đóng phòng -> tự nộp bài
     if (studentRoomUnsub) studentRoomUnsub();
     studentRoomUnsub = window.FB.onSnapshot(window.FB.doc(window.FB.db, "examRooms", code), snap => {
       if (!takingExam || examSubmitted) return;
@@ -411,7 +579,6 @@ window.ExamRoom = (() => {
       }
     });
 
-    // Bật hệ thống Anti-Cheat
     window.AntiCheat.start({
       limit: Number(room.maxViolations ?? 3),
       onViolation: (entry, count, limit) => {
@@ -485,8 +652,8 @@ window.ExamRoom = (() => {
   function saveCurrentInputBeforeMove() {
     const q = examQuestions[examIdx];
     if (!q) return;
-    const qt = window.getQuestionType(q);
-    if (qt === "fill" || qt === "rewrite") {
+    const mode = window.getEffectiveRenderMode(q, examCustomTypesMap);
+    if (mode === "fill" || mode === "rewrite" || mode === "input") {
       const val = window.sanitizeText(document.getElementById("exam-text-input")?.value || "", 300);
       examAnswers[examIdx] = val || null;
     }
@@ -495,29 +662,29 @@ window.ExamRoom = (() => {
   function renderExamQuestion() {
     const q = examQuestions[examIdx];
     if (!q) return;
-    const qt = window.getQuestionType(q);
-    const typeMeta = window.QUESTION_TYPE_MAP[qt] || window.QUESTION_TYPES[0];
-    const letters = ["A", "B", "C", "D"];
+    const mode = window.getEffectiveRenderMode(q, examCustomTypesMap);
+    const typeMeta = window.getQuestionTypeMeta(q, examCustomTypesMap);
+    const letters = ["A", "B", "C", "D", "E", "F"];
 
     document.getElementById("exam-q-counter").textContent = `Câu ${examIdx + 1} / ${examQuestions.length}`;
-    document.getElementById("exam-q-type").textContent = `${typeMeta.icon} ${typeMeta.name}`;
+    document.getElementById("exam-q-type").textContent = `${typeMeta.icon || "📝"} ${typeMeta.name || "Câu hỏi"}`;
     document.getElementById("exam-q-text").textContent = q.q;
 
     const area = document.getElementById("exam-answer-container");
     const savedAns = examAnswers[examIdx];
 
-    if (qt === "mcq") {
-      area.innerHTML = `<div class="options-list">${q.options.map((opt, idx) => `
+    if (mode === "mcq" || mode === "choice") {
+      area.innerHTML = `<div class="options-list">${(q.options || []).map((opt, idx) => `
         <button type="button" class="option-btn ${savedAns === idx ? "correct" : ""}" onclick="ExamRoom.pickMcq(${idx})">
-          <span class="option-letter">${letters[idx]}</span>
+          <span class="option-letter">${letters[idx] || idx + 1}</span>
           <span>${window.escapeHtml(opt)}</span>
         </button>
       `).join("")}</div>`;
-    } else if (qt === "fill") {
+    } else if (mode === "fill" || mode === "input") {
       area.innerHTML = `
-        <input type="text" id="exam-text-input" class="form-input" value="${window.escapeHtml(savedAns || "")}" placeholder="Nhập đáp án cần điền..." autocomplete="off" oninput="ExamRoom.onExamTextInput(this.value)" />
+        <input type="text" id="exam-text-input" class="form-input" value="${window.escapeHtml(savedAns || "")}" placeholder="Nhập đáp án của bạn..." autocomplete="off" oninput="ExamRoom.onExamTextInput(this.value)" />
       `;
-    } else if (qt === "rewrite") {
+    } else if (mode === "rewrite") {
       area.innerHTML = `
         <div class="rewrite-prompt-box">
           <div><strong>Câu gốc:</strong> ${window.escapeHtml(q.prompt || "")}</div>
@@ -525,7 +692,7 @@ window.ExamRoom = (() => {
         </div>
         <input type="text" id="exam-text-input" class="form-input" value="${window.escapeHtml(savedAns || "")}" placeholder="Nhập câu viết lại hoàn chỉnh..." autocomplete="off" oninput="ExamRoom.onExamTextInput(this.value)" />
       `;
-    } else if (qt === "order") {
+    } else if (mode === "order") {
       examOrderPicked = Array.isArray(savedAns) ? [...savedAns] : [];
       area.innerHTML = `
         <div class="order-zone-label">📝 Câu bạn ghép (bấm từ để gỡ):</div>
@@ -630,16 +797,15 @@ window.ExamRoom = (() => {
     const violations = window.AntiCheat.getViolations();
     window.AntiCheat.stop();
 
-    // Chấm điểm toàn bài
     let correctCount = 0;
     examQuestions.forEach((q, i) => {
-      const qt = window.getQuestionType(q);
+      const mode = window.getEffectiveRenderMode(q, examCustomTypesMap);
       const ans = examAnswers[i];
       let ok = false;
-      if (qt === "mcq") {
+      if (mode === "mcq" || mode === "choice") {
         q.userAnswer = ans;
         ok = ans === q.ans;
-      } else if (qt === "order") {
+      } else if (mode === "order") {
         const str = Array.isArray(ans) ? ans.map(idx => (q.words || [])[idx]).join(" ").trim() : "";
         q.userAnswer = str;
         ok = window.checkTextAnswerMatch(str, q.answers || [q.answer]);
@@ -671,7 +837,6 @@ window.ExamRoom = (() => {
       window.FB.handleFirebaseQuotaError(err);
     }
 
-    // Hiển thị tóm tắt kết quả phòng thi
     document.getElementById("exam-done-score").textContent = `${correctCount}/${total} (${percent}%)`;
     document.getElementById("exam-done-note").textContent = autoSubmitted
       ? `⚠️ Bài thi đã tự động nộp: ${reason} • Số lỗi vi phạm: ${violations.length}`
@@ -682,6 +847,7 @@ window.ExamRoom = (() => {
   function forceAbortExam() {
     takingExam = false;
     examSubmitted = true;
+    stopWaitListener();
     clearInterval(examTimerInterval);
     if (studentRoomUnsub) { studentRoomUnsub(); studentRoomUnsub = null; }
     window.AntiCheat.stop();
@@ -689,15 +855,19 @@ window.ExamRoom = (() => {
 
   return {
     showExamHub,
+    onRoomSourceChange,
+    loadExamSetsDropdown,
     createExamRoom,
     loadTeacherRoomsList,
     openTeacherMonitor,
     stopTeacherMonitorListeners,
+    startExamRoom,
     toggleRoomStatus,
     deleteRoom,
     exportMonitorCSV,
     copyRoomCode,
     joinRoomByCode,
+    leaveWaitingRoom,
     jumpToExamQ,
     pickMcq,
     onExamTextInput,
