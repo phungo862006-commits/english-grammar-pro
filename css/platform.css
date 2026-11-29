@@ -706,3 +706,107 @@ body.dark .topic-check-item {
   background: rgba(255, 255, 255, 0.035);
   border-color: rgba(255, 255, 255, 0.11);
 }
+
+/* =========================================================
+   V4: CHỌN CHỦ ĐỀ PHÒNG THI & CHI TIẾT BÀI LÀM THÍ SINH
+   ========================================================= */
+.room-topics-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 140px;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.room-topic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+}
+
+.room-topic-chip input[type="checkbox"] {
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/* =========================================================
+   V5: SMART REVIEW (NGÂN HÀNG LỖI SAI CÁ NHÂN) & ĐẾM SĨ SỐ PHÒNG CHỜ
+   ========================================================= */
+.smart-review-btn.has-mistakes {
+  background: var(--wrong-bg);
+  border-color: var(--wrong-border);
+  color: var(--wrong-text);
+  box-shadow: 0 4px 14px rgba(234, 88, 12, 0.16);
+}
+
+.smart-review-btn.has-mistakes:hover {
+  border-color: var(--wrong);
+  filter: brightness(0.98);
+}
+
+.sr-feedback-pill {
+  display: inline-block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  align-self: flex-start;
+}
+
+.sr-feedback-pill.mastered {
+  background: var(--success);
+  color: #ffffff;
+}
+
+.sr-feedback-pill.progress {
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid var(--primary);
+}
+
+.sr-feedback-pill.saved {
+  background: rgba(234, 88, 12, 0.14);
+  color: var(--wrong-text);
+  border: 1px dashed var(--wrong-border);
+}
+
+.wait-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--success-bg);
+  border: 1.5px solid var(--success-border);
+  color: var(--success-text);
+  font-size: 0.9rem;
+  margin-bottom: 14px;
+}
+
+.wait-live-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--success);
+  display: inline-block;
+  animation: pulseLiveDot 1.4s ease-in-out infinite;
+}
+
+@keyframes pulseLiveDot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.45); opacity: 0.45; }
+}

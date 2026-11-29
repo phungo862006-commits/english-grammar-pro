@@ -138,6 +138,17 @@
               </span>
               <span>→</span>
             </button>
+
+            <button id="btn-home-smart-review" class="btn btn-outline home-main-btn smart-review-btn" onclick="startSmartReviewQuiz()">
+              <span class="home-main-btn-inner">
+                <span class="home-main-btn-icon">🎯</span>
+                <span>
+                  <span>Ôn tập câu hay sai (<span id="home-smart-review-count">0</span>)</span>
+                  <span id="home-smart-review-sub" class="home-main-btn-sub ui-desc">Tự động lưu câu bạn làm sai để ôn lại đúng điểm yếu</span>
+                </span>
+              </span>
+              <span>→</span>
+            </button>
           </div>
 
           <div class="home-sub-grid">
@@ -850,6 +861,7 @@
             <option value="custom">Bài tập đã dán</option>
             <option value="json_import">Đề dán JSON</option>
             <option value="wrong_only">Ôn câu sai</option>
+            <option value="smart_review">Ôn câu hay sai (Smart Review)</option>
           </select>
         </div>
         <button class="btn btn-soft-orange btn-xs" onclick="clearAllData()">🗑️ Xóa toàn bộ dữ liệu</button>
@@ -1033,13 +1045,28 @@
               </label>
             </div>
           </div>
+          <!-- Chọn chủ đề cụ thể (khi nguồn là Ngân hàng câu hỏi) -->
+          <div id="room-topics-wrap" class="form-field" style="margin-top:6px;">
+            <div class="step-head" style="margin-bottom:6px;">
+              <label style="margin:0;">Chủ đề đưa vào phòng thi (<span id="room-topics-count">0/0</span>):</label>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-outline btn-xs" onclick="ExamRoom.setAllRoomTopics(true)">Chọn tất cả</button>
+                <button type="button" class="btn btn-outline btn-xs" onclick="ExamRoom.setAllRoomTopics(false)">Bỏ chọn</button>
+              </div>
+            </div>
+            <div id="room-topics-picker" class="room-topics-picker"></div>
+          </div>
+
           <button id="btn-create-exam-room" type="button" class="btn btn-primary" onclick="ExamRoom.createExamRoom()">🏫 Tạo phòng chờ &amp; Lấy mã</button>
         </div>
 
         <div class="panel-card">
           <div class="step-head">
             <h3>📋 Danh sách phòng thi đã tạo</h3>
-            <button type="button" class="btn btn-outline btn-xs" onclick="ExamRoom.loadTeacherRoomsList()">🔄 Làm mới</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-soft-orange btn-xs" onclick="ExamRoom.cleanupOldRooms()">🧹 Dọn phòng cũ (&gt; 7 ngày)</button>
+              <button type="button" class="btn btn-outline btn-xs" onclick="ExamRoom.loadTeacherRoomsList()">🔄 Làm mới</button>
+            </div>
           </div>
           <div id="teacher-rooms-list" class="saved-list"></div>
         </div>
@@ -1052,7 +1079,8 @@
         <div class="spinner" style="margin-bottom:14px;"></div>
         <h2 id="wait-room-title" style="margin-bottom:8px;">Phòng chờ thi</h2>
         <div id="wait-room-code" class="exam-room-code-big" style="margin:8px 0 12px;">------</div>
-        <p id="wait-room-meta" style="color:var(--muted); font-size:0.9rem; margin-bottom:14px;"></p>
+        <p id="wait-room-meta" style="color:var(--muted); font-size:0.9rem; margin-bottom:10px;"></p>
+        <div id="wait-room-count-pill" class="wait-count-pill"><span class="wait-live-dot"></span> 👥 Đang cập nhật số thí sinh trong phòng chờ...</div>
         <div class="status-banner info" style="margin:0 auto 18px; max-width:460px;">
           ⏳ Bạn đã vào phòng chờ thành công! Hãy giữ nguyên màn hình này — bài thi sẽ tự động bắt đầu ngay khi Giáo viên bấm <strong>Bắt đầu thi</strong>.
         </div>
@@ -1376,9 +1404,33 @@
     </div>
   </div>
 
+  <!-- MODAL XEM CHI TIẾT BÀI LÀM & VI PHẠM CỦA THÍ SINH (GV / ADMIN) -->
+  <div id="exam-participant-detail-modal" class="modal-backdrop hidden" onclick="if(event.target.id==='exam-participant-detail-modal') ExamRoom.closeParticipantDetailModal()">
+    <div class="modal-card" style="max-width:760px;">
+      <div class="modal-header">
+        <div>
+          <h3 id="epd-title">📋 Chi tiết bài làm</h3>
+          <div id="epd-meta" style="font-size:0.84rem; color:var(--muted); margin-top:4px;"></div>
+        </div>
+        <button class="btn btn-outline btn-xs" onclick="ExamRoom.closeParticipantDetailModal()">✕ Đóng</button>
+      </div>
+      <div id="epd-violations" style="margin-bottom:14px;"></div>
+      <div class="toolbar-row" style="margin-bottom:10px;">
+        <div class="filter-group">
+          <button id="epd-filter-all" type="button" class="btn btn-primary btn-xs" onclick="ExamRoom.setParticipantDetailFilter('all')">Tất cả</button>
+          <button id="epd-filter-wrong" type="button" class="btn btn-outline btn-xs" onclick="ExamRoom.setParticipantDetailFilter('wrong')">Chỉ câu sai</button>
+        </div>
+      </div>
+      <div id="epd-answers" class="wrong-list" style="max-height:420px;"></div>
+    </div>
+  </div>
+
   <script src="js/config.js"></script>
   <script src="js/default-data.js"></script>
-  <script src="js/app-core.js"></script>
+  <script src="js/core-storage.js"></script>
+  <script src="js/core-book-ui.js"></script>
+  <script src="js/core-ai-engine.js"></script>
+  <script src="js/core-quiz-stats.js"></script>
   <script type="module" src="js/firebase-client.js"></script>
   <script src="js/auth-guard.js"></script>
   <script src="js/anti-cheat.js"></script>

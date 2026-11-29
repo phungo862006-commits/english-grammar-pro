@@ -101,6 +101,21 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create, update, delete: if isManager();
 
+      // Đề thi tách riêng: CHỈ GV/Admin đọc được, hoặc thí sinh đọc khi phòng đã 'open' (chống F12 xem trước lúc phòng chờ)
+      match /paper/{paperDoc} {
+        allow read: if isManager() || (
+          isSignedIn() &&
+          get(/databases/$(database)/documents/examRooms/$(roomCode)).data.status == 'open'
+        );
+        allow create, update, delete: if isManager();
+      }
+
+      // Hiện diện phòng chờ (chỉ lưu uid/tên để đếm sĩ số trực quan — không lộ điểm, đáp án hay vi phạm)
+      match /presence/{uid} {
+        allow read: if isSignedIn();
+        allow create, update, delete: if isManager() || (isSignedIn() && request.auth.uid == uid);
+      }
+
       match /participants/{uid} {
         allow read: if isManager() || (isSignedIn() && request.auth.uid == uid);
         allow create: if isSignedIn() && request.auth.uid == uid;
